@@ -386,7 +386,7 @@ Hooks communicate through exit codes, stdout, and stderr. For advanced control, 
 }
 ```
 
-- `permissionDecision`: `"allow"` (auto-approve), `"deny"` (block), `"ask"` (show permission dialog)
+- `permissionDecision`: `"allow"` (skip the permission prompt; deny and ask permission rules still apply), `"deny"` (block), `"ask"` (show permission dialog)
 - `updatedInput`: Optional object to modify tool input parameters before execution
 
 #### PermissionRequest

@@ -645,14 +645,18 @@ to Claude.
 
 `PreToolUse` hooks can control whether a tool call proceeds.
 
-* `"allow"` bypasses the permission system. `permissionDecisionReason` is shown
-  to the user but not to Claude.
+* `"allow"` skips the permission prompt, but deny and ask permission rules
+  still apply. `permissionDecisionReason` is shown to the user but not to
+  Claude.
 * `"deny"` prevents the tool call from executing. `permissionDecisionReason` is
   shown to Claude.
 * `"ask"` asks the user to confirm the tool call in the UI.
   `permissionDecisionReason` is shown to the user but not to Claude.
-* `"defer"` defers the decision to the normal permission flow. This is the
-  default when no `permissionDecision` is returned.
+* `"defer"` ends the turn so the tool call can be resumed later. Requires
+  non-interactive mode with the `-p` flag.
+
+When multiple `PreToolUse` hooks return different decisions, precedence is
+`deny` > `defer` > `ask` > `allow`.
 
 A `PreToolUse` hook can also modify the tool's arguments before it runs by
 returning an `updatedInput` object, which replaces the tool input.
