@@ -1,149 +1,116 @@
 ---
-description: Scaffold a new Claude Code plugin with standard structure and starter files
-argument-hint: [plugin-name]
+description: Scaffold a new Claude Code plugin (skills-first layout, manifest, README) in the current project or marketplace
+argument-hint: "<plugin-name>"
+disable-model-invocation: true
 ---
 
-# Initialize Plugin
+# Initialize a plugin
 
-Create the standard directory structure and files for a new Claude Code plugin.
+Scaffold a new plugin named `$0`. Read `${CLAUDE_PLUGIN_ROOT}/skills/plugin-authoring/schemas/plugin-manifest.md` if you need field details.
 
-## Arguments
+## 1. Check the name
 
-- `$1` (required): Plugin name in kebab-case (e.g., `my-awesome-plugin`)
+The plugin name is `$0`. If it is empty, ask for one and stop.
 
-## What This Command Does
+Hard rules (`claude plugin validate` errors), from https://code.claude.com/docs/en/plugins/manifest-reference#name:
 
-1. Creates the plugin directory structure:
-   - `.claude-plugin/` with `plugin.json`
-   - `commands/` directory
-   - `agents/` directory
-   - `skills/` directory
-   - `hooks/` directory with `hooks.json`
-   - `scripts/` directory
-2. Generates a starter `plugin.json` with the provided name
-3. Creates a README.md template
-4. Provides next steps
+- No spaces, `@`, `:`, `/` or `\`, control or bidi characters.
+- Not reserved: doesn't start with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin-`; isn't exactly `claude`, `anthropic`, `anthropics`, `claude-code`, or `claude-mods`; doesn't put `official` next to `claude` or `anthropic`.
 
-## Instructions
+Conventions (warnings or advice): kebab-case (`my-plugin`); avoid `claude`/`anthropic` as a whole word anywhere. The name is permanent once published, so confirm it with the user if it looks provisional.
 
-### Validation
+If a hard rule fails, explain why and ask for another name.
 
-First, validate the plugin name:
-- Must be provided (not empty)
-- Should be kebab-case (lowercase with hyphens)
-- Should not contain spaces or special characters
+## 2. Pick the location
 
-If validation fails, explain the requirements and ask for a valid name.
+- If the current directory has `.claude-plugin/marketplace.json`, create the plugin at `plugins/$0/` (or under the directory in `metadata.pluginRoot`, if set) and offer to add a marketplace entry in step 5.
+- Otherwise create it at `./$0/`.
+- If the target exists and already has `.claude-plugin/plugin.json`, stop and say so.
 
-### Create Directory Structure
+For a personal plugin outside any project, mention the official alternative instead: `claude plugin init $0 [--with skills hooks ...]` scaffolds it at `~/.claude/skills/$0/`, where it loads as `$0@skills-dir` (https://code.claude.com/docs/en/plugins/cli-reference#plugin-init).
 
-Create these directories:
-```
-$1/
-├── .claude-plugin/
-├── commands/
-├── agents/
-├── skills/
-├── hooks/
-└── scripts/
-```
+## 3. Ask what to include
 
-### Create plugin.json
+Ask which starter components the user wants. Default: one skill. Create only what they choose; don't create empty component folders.
 
-Create `.claude-plugin/plugin.json` with this template:
+| Choice | Creates |
+| :- | :- |
+| skill (default) | `skills/<skill-name>/SKILL.md` from the skill template |
+| agent | `agents/<agent-name>.md` from the agent template |
+| hooks | `hooks/hooks.json` with `{"hooks": {}}` and an empty `scripts/` |
+| mcp | `.mcp.json` with `{"mcpServers": {}}` |
+
+Templates are in `${CLAUDE_PLUGIN_ROOT}/skills/plugin-authoring/templates/`.
+
+## 4. Write the files
+
+`<root>/.claude-plugin/plugin.json`:
 
 ```json
 {
-  "name": "$1",
+  "name": "$0",
   "version": "0.1.0",
-  "description": "Brief description of what this plugin does",
+  "description": "TODO: one sentence on what this plugin does",
   "author": {
-    "name": "Your Name",
-    "email": "you@example.com"
+    "name": "TODO"
   },
   "license": "MIT",
-  "keywords": ["keyword1", "keyword2"]
+  "keywords": []
 }
 ```
 
-### Create hooks.json
+Fill `author.name` from `git config user.name` if it's set. Only `plugin.json` goes in `.claude-plugin/`; every component folder goes at the plugin root. Don't add `skills`, `commands`, `agents`, or `hooks` keys to the manifest: the default folders are scanned automatically.
 
-Create `hooks/hooks.json` with a basic structure:
+`<root>/README.md`:
 
-```json
-{
-  "description": "Plugin hooks",
-  "hooks": {}
-}
+````markdown
+# $0
+
+TODO: what the plugin does and who it's for.
+
+## Install
+
 ```
-
-### Create README.md
-
-Create `README.md` with this template:
-
-```markdown
-# $1
-
-[Brief description of what this plugin does]
-
-## Installation
-
-```bash
-/plugin install $1@marketplace-name
+/plugin marketplace add <owner>/<repo>
+/plugin install $0@<marketplace-name>
 ```
-
-## Commands
-
-[List commands here]
 
 ## Usage
 
-[Provide examples]
+TODO: list each skill as /$0:<skill-name> with an example.
+````
+
+Then the components chosen in step 3. For a starter skill, ask for its name and a one-line description that says what it does and when to use it.
+
+## 5. Register in the marketplace (only if step 2 found one)
+
+Ask before editing. Append to `plugins` in `.claude-plugin/marketplace.json`:
+
+```json
+{
+  "name": "$0",
+  "source": "./plugins/$0",
+  "description": "<same as plugin.json description>"
+}
 ```
 
-### Create Validation Script
+The entry `name` must match the manifest `name`, and a relative `source` starts with `./` (https://code.claude.com/docs/en/plugins/marketplace-reference#plugin-entries). Don't set `version` in both places.
 
-Create `scripts/validate-plugin.sh` with executable permissions:
+## 6. Validate and report
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
+Run `claude plugin validate <root>` and show the result. Warnings about the TODO description are expected until the user fills it in.
 
-# Basic plugin structure validation
-[ -f ".claude-plugin/plugin.json" ] || { echo "Missing plugin.json" >&2; exit 2; }
-exit 0
-```
-
-Make it executable: `chmod +x scripts/validate-plugin.sh`
-
-## Next Steps
-
-After scaffolding, provide these instructions to the user:
+Report:
 
 ```
-✓ Plugin scaffolded at $1/
+Created <root>/
+  .claude-plugin/plugin.json
+  README.md
+  <components created>
 
-Next steps:
-1. Edit $1/.claude-plugin/plugin.json with your metadata
-2. Add components:
-   - /plugin-development:add-command <name> <description>
-   - /plugin-development:add-skill <name> <description>
-   - /plugin-development:add-agent <name> <description>
-3. Validate: /plugin-development:validate
-4. Test locally: /plugin-development:test-local
+Next:
+  1. Fill in the TODOs in plugin.json and README.md
+  2. Add components: /plugin-development:add-skill, add-agent, add-hook
+  3. Validate:       /plugin-development:validate <root>
+  4. Try it:         claude --plugin-dir <root>   (then /reload-plugins after edits)
 ```
-
-## Example
-
-**Input**: `/plugin-development:init my-awesome-plugin`
-
-**Result**:
-- Creates `my-awesome-plugin/` with full structure
-- Generates starter files
-- Displays next steps
-
-## Notes
-
-- The command creates the plugin directory in the current working directory
-- All paths in generated files are relative (use `./`)
-- The plugin is not yet installed; use `/plugin-development:test-local` to test it

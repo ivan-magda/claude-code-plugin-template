@@ -1,429 +1,108 @@
 # plugin-development
 
-A comprehensive Claude Code plugin that assists developers in creating, validating, and distributing Claude Code plugins—from scaffold to release.
+A toolkit for building Claude Code plugins: a reference skill grounded in the official docs, user-invoked skills that scaffold and validate, a review agent, and a hook that re-validates plugin files after every edit.
 
-## Overview
+## Install
 
-The `plugin-development` plugin provides a complete toolkit for plugin authorship using a hybrid architecture:
+From this repository's root, in a Claude Code session:
 
-- **Skill (plugin-authoring)**: Ambient, auto-discovered guidance with progressive disclosure
-- **7 Slash Commands**: Explicit actions for scaffolding, validation, and testing
-- **Reviewer Agent**: Deep, multi-file audits and readiness checks
-- **Hooks**: Automated validation and formatting guardrails
+```
+/plugin marketplace add ./
+/plugin install plugin-development@my-team-plugin-marketplace
+```
 
-## Installation
-
-This plugin is part of the **Claude Code Plugin Marketplace Template**. To use it:
-
-### Quick Start (Recommended for First-Time Users)
+Or from your shell:
 
 ```bash
-# From the template root directory
-/plugin marketplace add .
-
-# Install the plugin
-/plugin install plugin-development@claude-code-plugin-template
+claude plugin marketplace add ./
+claude plugin install plugin-development@my-team-plugin-marketplace
 ```
 
-### For Team Marketplaces
+`my-team-plugin-marketplace` is the `name` in this repo's `.claude-plugin/marketplace.json`; if you renamed it, use your name. A relative path must start with `./` or `../` (otherwise it's read as a GitHub repository). If you host the template on GitHub, users add it with `/plugin marketplace add <owner>/<repo>`. See [Install and manage plugins](https://code.claude.com/docs/en/plugins/install#add-a-marketplace).
 
-If you're using this template to create your own marketplace:
+To work on this plugin itself without installing it: `claude --plugin-dir ./plugins/plugin-development`, then `/reload-plugins` after edits.
 
-1. **Set up your marketplace** (see the [main README](../../README.md) for instructions)
-2. **Add your marketplace to Claude Code**:
-   ```bash
-   /plugin marketplace add your-org/your-marketplace-repo
-   ```
-3. **Install the plugin**:
-   ```bash
-   /plugin install plugin-development@your-marketplace-name
-   ```
+## Quick start
 
-### Local Development Setup
-
-If you want to use this for developing new plugins:
-
-```bash
-# From the template root directory
-cd /path/to/claude-code-plugin-template
-
-# Add the marketplace
-/plugin marketplace add .
-
-# Install this plugin
-/plugin install plugin-development@claude-code-plugin-template
+```
+/plugin-development:init my-plugin           # scaffold (skills-first)
+/plugin-development:add-skill review "Review a PR for style issues. Use when asked to review a PR."
+/plugin-development:validate my-plugin       # claude plugin validate + extra checks
+/plugin-development:test-local my-plugin     # how to load it with --plugin-dir or a local marketplace
 ```
 
-Then use it to scaffold new plugins:
+## What's inside
 
-```bash
-/plugin-development:init my-new-plugin
-```
+### Action skills
 
-## Quick Start
+The actions live in `skills/<name>/SKILL.md`, the form the docs recommend over `commands/` ([Commands](https://code.claude.com/docs/en/plugins/components#commands)). They run as `/plugin-development:<name>`.
 
-> **Before you begin**: Make sure you've installed this plugin following the [Installation](#installation) instructions above.
+| Skill | Does | Invoked by |
+| :- | :- | :- |
+| `/plugin-development:init <name>` | Scaffold a plugin: manifest, README, chosen starter components; registers it in the marketplace if run from one | You |
+| `/plugin-development:add-skill <name> "<description>"` | Add `skills/<name>/SKILL.md` (the preferred component for actions and knowledge) | You |
+| `/plugin-development:add-command <name> "<description>"` | Add a flat `commands/<name>.md` to another plugin (older form; offers a skill instead) | You |
+| `/plugin-development:add-agent <name> "<description>"` | Add `agents/<name>.md` with only the fields plugin agents support | You |
+| `/plugin-development:add-hook <Event> [matcher]` | Add a hook to `hooks/hooks.json` plus a script | You |
+| `/plugin-development:validate [path] [--strict]` | Run `claude plugin validate`, then extra checks it doesn't cover | You or Claude |
+| `/plugin-development:test-local [path] [--marketplace]` | Explain and prepare a local test session | You |
 
-### Create a New Plugin
+Skills that write files set `disable-model-invocation: true`, so Claude doesn't run them on its own; it can suggest them, and it runs one when your message names it ([Control who invokes a skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)). Positional arguments are 0-based inside the skill files (`$0` is the first argument).
 
-Once installed, you can scaffold a new plugin:
+### Skill: `plugin-authoring`
 
-```bash
-/plugin-development:init my-awesome-plugin
-```
+Runs as `/plugin-development:plugin-authoring`, and Claude loads it on its own for plugin work (manifests, marketplaces, skills, agents, hooks, validation, release). Its `SKILL.md` is a short workflow plus a map; details live in reference files:
 
-This scaffolds:
-- `.claude-plugin/plugin.json` - Plugin manifest
-- `commands/` - Slash commands directory
-- `agents/` - Sub-agents directory
-- `skills/` - Skills directory
-- `hooks/hooks.json` - Hook configuration
-- `scripts/` - Validation scripts
-- `README.md` - Documentation template
+| File | Covers |
+| :- | :- |
+| `schemas/plugin-manifest.md` | Every `plugin.json` field, name rules, path keys, `userConfig`, `dependencies`, `engines`, path variables |
+| `schemas/skill-agent-frontmatter.md` | Skill, command, and plugin-agent frontmatter; arguments; invocation control |
+| `schemas/hooks-schema.md` | Every hook event, matchers, handler types, input/output, exit codes, `defer` |
+| `schemas/other-components.md` | MCP and LSP servers, output styles, themes, monitors, `bin/`, channels, workflows, mods |
+| `schemas/marketplace-schema.md` | `marketplace.json`, plugin sources, strict mode, reserved names |
+| `best-practices/distribution.md` | Install scopes, `claude plugin` CLI, caching, versions, updates, team settings |
+| `best-practices/organization.md`, `naming-conventions.md`, `common-mistakes.md` | Structure, naming, mistakes and fixes |
+| `examples/`, `templates/` | A worked plugin, the test loop, copy-ready files |
 
-### Add Components
+Claude Code also ships a built-in skill named `plugin-authoring` for writing mods (JavaScript hooks modules that draw UI). This plugin's skill doesn't set a frontmatter `name`, so the bare `/plugin-authoring` stays with the built-in one ([Ask Claude for a mod](https://code.claude.com/docs/en/plugins/mods/create#ask-claude-for-a-mod)).
 
-```bash
-# Add a command
-/plugin-development:add-command format-code "Format code according to project standards"
+### Agent: `plugin-reviewer`
 
-# Add a skill
-/plugin-development:add-skill code-review "Use when reviewing code or PRs"
+A read-only reviewer (`Read`, `Grep`, `Glob`) that checks a plugin or marketplace against the reference files and returns a severity-ranked report with doc links. Ask for it by name ("use the plugin-reviewer agent on ./my-plugin"), mention `@agent-plugin-development:plugin-reviewer`, or run a session as it with `claude --agent plugin-development:plugin-reviewer` ([Invoke subagents explicitly](https://code.claude.com/docs/en/sub-agents#invoke-subagents-explicitly)).
 
-# Add an agent
-/plugin-development:add-agent security-auditor "Analyzes code for security vulnerabilities"
+### Hooks
 
-# Add a hook
-/plugin-development:add-hook PreToolUse "Write|Edit"
-```
+| Event | Matcher | Script | Behavior |
+| :- | :- | :- | :- |
+| `PostToolUse` | `Write\|Edit` | `scripts/validate-plugin.sh` | When the edited file is a manifest, marketplace file, `hooks.json`, `.mcp.json`, `.lsp.json`, `SKILL.md`, agent, or command, runs `claude plugin validate` on the enclosing plugin or marketplace. On failure it exits `2`, which shows the errors to Claude; it never blocks the edit. Skips quietly if `jq` or `claude` is missing (falls back to a JSON syntax check when only `claude` is missing) |
+| `PostToolUse` | `Write\|Edit` | `scripts/format-or-lint.sh` | A no-op stub to extend with your formatter |
 
-### Validate Your Plugin
+Hook behavior: [Hooks reference](https://code.claude.com/docs/en/hooks#exit-code-output).
 
-```bash
-/plugin-development:validate
-```
+## Development workflow
 
-Checks:
-- Plugin structure and organization
-- Manifest validity (plugin.json)
-- Component configuration
-- Naming conventions
-- Hook safety
+1. `/plugin-development:init my-plugin`
+2. Add skills (and agents or hooks if needed) with the `add-*` skills, then fill them in.
+3. `/plugin-development:validate my-plugin` (or `claude plugin validate my-plugin --strict` in CI).
+4. `claude --plugin-dir ./my-plugin`; run `/reload-plugins` after each edit; check `/plugin` for errors.
+5. Before release: test the install path through a local marketplace (`/plugin-development:test-local my-plugin --marketplace`), ask the `plugin-reviewer` agent for a review, and optionally measure behavior with `claude plugin eval`.
+6. Distribute through a marketplace: see `best-practices/distribution.md`.
 
-### Test Locally
-
-After creating your plugin and making it available in a marketplace:
-
-```bash
-# From your plugin directory
-/plugin-development:test-local
-```
-
-This creates a dev marketplace and provides installation instructions for iterative testing. See the [Testing Your Plugin](#testing-your-plugin) section below for complete workflow details.
-
-## Commands Reference
-
-| Command | Description |
-|---------|-------------|
-| `/plugin-development:init [name]` | Scaffold a new plugin with standard structure |
-| `/plugin-development:add-command [name] [desc]` | Add a new slash command |
-| `/plugin-development:add-skill [name] [desc]` | Add a new Skill with SKILL.md |
-| `/plugin-development:add-agent [name] [desc]` | Add a new sub-agent |
-| `/plugin-development:add-hook [event] [matcher]` | Add a hook configuration |
-| `/plugin-development:validate` | Validate plugin structure and configuration |
-| `/plugin-development:test-local` | Create dev marketplace for local testing |
-
-## Skill: plugin-authoring
-
-The plugin-authoring Skill provides ambient guidance throughout your development session.
-
-**Triggers**: Automatically activates when working with:
-- `.claude-plugin/plugin.json`
-- `marketplace.json`
-- `commands/`, `agents/`, `skills/`, or `hooks/` directories
-
-**Capabilities**:
-- Read-only analysis and guidance
-- Progressive disclosure (links to detailed docs)
-- Proposes safe actions via commands
-- Escalates to plugin-reviewer agent for deep audits
-
-**Access**: Automatic (no explicit invocation needed)
-
-## Agent: plugin-reviewer
-
-Deep, comprehensive audits of plugins for release readiness.
-
-**Invoke**: `/agents plugin-reviewer`
-
-**Provides**:
-- Structure audit
-- Manifest validation
-- Component analysis
-- Hook safety checks
-- Marketplace readiness assessment
-- Prioritized issue list (Critical → Low)
-- Specific fix recommendations
-
-**Runtime**: 5-15 minutes (separate context window)
-
-## Hooks
-
-Automated validation and formatting hooks are included:
-
-### PreToolUse
-- Validates plugin structure before Write/Edit operations
-- Exit code 2 blocks unsafe operations
-- Provides actionable error messages
-
-### PostToolUse
-- Runs formatting/linting after Write/Edit (stub, extend as needed)
-
-### SessionStart
-- Displays plugin load confirmation
-
-## Development Workflow
-
-### Prerequisites
-
-Before starting plugin development:
-
-1. **Clone or download this template**:
-   ```bash
-   git clone https://github.com/your-org/claude-code-plugin-template.git
-   cd claude-code-plugin-template
-   ```
-
-2. **Install this plugin** (see [Installation](#installation) above)
-
-3. **Create a new plugin**:
-   ```bash
-   /plugin-development:init my-plugin
-   cd my-plugin/
-   ```
-
-### 1. Initialize
-
-Once installed, create your plugin:
-
-```bash
-cd my-projects/
-/plugin-development:init my-plugin
-cd my-plugin/
-```
-
-### 2. Add Components
-
-```bash
-/plugin-development:add-command hello "Greet the user"
-# Edit commands/hello.md with your instructions
-
-/plugin-development:add-skill my-expertise "Use when working with X"
-# Edit skills/my-expertise/SKILL.md
-```
-
-### 3. Validate
-
-```bash
-/plugin-development:validate
-```
-
-Fix any errors or warnings.
-
-### 4. Test Locally
-
-```bash
-/plugin-development:test-local
-/plugin marketplace add ../dev-marketplace
-/plugin install my-plugin@dev-marketplace
-```
-
-Test your commands:
-```bash
-/my-plugin:hello
-```
-
-### 5. Iterate
-
-After making changes:
-```bash
-/plugin-development:validate
-/plugin uninstall my-plugin@dev-marketplace
-/plugin install my-plugin@dev-marketplace
-# Test again
-```
-
-### 6. Review Before Release
-
-```bash
-/agents plugin-reviewer
-```
-
-Fix any critical or high-priority issues identified.
-
-### 7. Distribute
-
-Add to your team marketplace repository and push to GitHub.
-
-## Documentation
-
-The plugin includes comprehensive reference material:
-
-### Schemas
-- `schemas/plugin-manifest.md` - plugin.json structure
-- `schemas/hooks-schema.md` - Hooks configuration
-- `schemas/marketplace-schema.md` - Marketplace structure
-
-### Templates
-- `templates/plugin-manifest.json` - Starter plugin.json
-- `templates/marketplace-manifest.json` - Marketplace template
-- `templates/command-template.md` - Command structure
-- `templates/skill-template.md` - Skill structure
-- `templates/agent-template.md` - Agent structure
-
-### Examples
-- `examples/simple-plugin.md` - Complete minimal plugin example
-- `examples/testing-workflow.md` - Step-by-step testing guide
-
-### Best Practices
-- `best-practices/organization.md` - Plugin structure guidelines
-- `best-practices/naming-conventions.md` - Naming standards
-
-## Architecture
-
-### Hybrid Design
-
-**Skill (Read-First)**:
-- Ambient, automatic activation
-- Read-only by default (Read, Grep, Glob)
-- Proposes commands for execution
-- Progressive disclosure keeps it concise
-
-**Commands (Explicit)**:
-- User-triggered actions
-- Deterministic operations
-- Template-based generation
-- Clear consent for modifications
-
-**Agent (Deep Analysis)**:
-- Separate context window
-- Multi-file analysis
-- Comprehensive reporting
-- Use for release readiness
-
-**Hooks (Automation)**:
-- Validation before writes
-- Formatting after writes
-- Automated guardrails
-- Safety first
-
-## Safety & Permissions
-
-### Default Safety
-
-- Skill is **read-only** by default
-- All writes go through **explicit commands**
-- Hooks **block** unsafe operations (exit code 2)
-- Agent **proposes** changes, doesn't execute
-
-### Recommended Permissions
-
-For enhanced security, configure in `.claude/settings.json`:
-
-```json
-{
-  "permissions": {
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./secrets/**)"
-    ],
-    "ask": [
-      "SlashCommand:/plugin-development:*"
-    ]
-  }
-}
-```
+Full loop: [Test and debug](https://code.claude.com/docs/en/plugins/create#test-and-debug).
 
 ## Troubleshooting
 
-### Plugin not loading?
-- Check `/plugin list` to verify installation
-- Verify `plugin.json` doesn't include component fields for standard paths
-- If using custom paths, ensure they're relative (e.g., `["./custom/cmd.md"]`)
-- Run `/plugin-development:validate`
+- **Plugin not loading:** `claude plugin validate <path>`, then the **Errors** tab in `/plugin` ([Troubleshoot plugins](https://code.claude.com/docs/en/plugins/troubleshooting)).
+- **Edits not showing:** run `/reload-plugins`. Plugins installed from git or URL sources are cached copies and need a `version` change to update ([In-place and copied plugins](https://code.claude.com/docs/en/plugins/loading#in-place-and-copied-plugins)).
+- **Hook not running:** check the event name's case, that the script is executable, and the debug log from `claude --debug` ([Debug hooks](https://code.claude.com/docs/en/hooks#debug-hooks)).
+- **The validate hook reports errors you didn't cause:** it validates the whole enclosing plugin, so it surfaces existing problems too. Run `/plugin-development:validate` for the full report.
 
-### Commands not showing?
-- Check `/help` for command list
-- Ensure `commands/` has `.md` files with frontmatter
-- Verify `description` field in frontmatter
-- Reinstall the plugin
+## Keeping this plugin current
 
-### Skills not triggering?
-- Check `SKILL.md` frontmatter `name` matches directory (kebab-case)
-- Verify `description` includes both what the Skill does AND when to use it
-- Include specific trigger keywords users would naturally mention
-- Description must be max 1024 characters
-- Skills are model-invoked (automatically activate based on context)
+Every rule in the skill links to the page of https://code.claude.com/docs/en/ it comes from. The repository mirrors those pages in `docs/` (see `docs/README.md` for how to refresh them). After a refresh, follow `skills/plugin-authoring/testing-plugin-authoring.md`.
 
-### Hooks not running?
-- Make scripts executable: `chmod +x scripts/*.sh`
-- Use `${CLAUDE_PLUGIN_ROOT}` in hook commands
-- Test script directly: `./scripts/validate-plugin.sh`
-- Use `claude --debug` to see hook execution
-
-## Contributing
-
-This plugin follows its own best practices:
-- kebab-case naming throughout
-- Progressive disclosure in skills
-- Template-based generation
-- Comprehensive validation
-
-To extend:
-1. Add new commands in `commands/`
-2. Enhance the skill with new reference docs
-3. Update the reviewer agent with new checks
-4. Add hooks for new automation
-
-## Resources
-
-### Official Documentation
-- [Claude Code Plugins](https://code.claude.com/docs/en/plugins)
-- [Plugin Marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)
-- [Plugins Reference](https://code.claude.com/docs/en/plugins-reference)
-- [Slash Commands](https://code.claude.com/docs/en/slash-commands)
-
-### Local Documentation
-See `skills/plugin-authoring/` for:
-- Schemas (plugin manifest, hooks, marketplace)
-- Templates (reusable starter files)
-- Examples (complete working plugins)
-- Best practices (organization, naming)
+Maintainer note: every `SKILL.md` and the agent file are substituted by Claude Code when they load, so they contain the plugin-root or skill-dir placeholders in `${...}` form only where the substituted path is intended (paths to this plugin's own reference files). Where they teach plugin authors to write a placeholder, they name it bare. Exact snippets live in the reference files, which Claude reads with the Read tool and which keep the placeholders intact ([Where each variable resolves](https://code.claude.com/docs/en/plugins/manifest-reference#where-each-variable-resolves)).
 
 ## License
 
-MIT License - See LICENSE file for details
-
-## Version
-
-**1.4.0** - Documentation refresh: re-synced docs with current Claude Code docs, updated model IDs and canonical links
-
-### Features
-- ✅ Plugin scaffolding (init command)
-- ✅ Component generation (add-command, add-skill, add-agent, add-hook)
-- ✅ Validation (validate command)
-- ✅ Local testing (test-local command)
-- ✅ Ambient guidance (plugin-authoring skill)
-- ✅ Deep review (plugin-reviewer agent)
-- ✅ Automated safety (validation hooks)
-- ✅ Comprehensive documentation (schemas, templates, examples, best practices)
-
-## Support
-
-For issues or questions:
-- **Using the template**: See the [main README](../../README.md) for template setup instructions
-- **Plugin issues**: Check validation output: `/plugin-development:validate`
-- **Best practices**: Review `skills/plugin-authoring/best-practices/`
-- **Deep audit**: Request deep audit: `/agents plugin-reviewer`
-- **Debug mode**: Test with debug mode: `claude --debug`
+MIT

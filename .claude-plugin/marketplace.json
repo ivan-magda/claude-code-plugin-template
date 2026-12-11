@@ -6,13 +6,12 @@
   },
   "metadata": {
     "description": "A curated collection of Claude Code plugins for our team",
-    "version": "1.4.0"
+    "version": "1.5.0"
   },
   "plugins": [
     {
       "name": "hello-world",
       "description": "A simple example plugin demonstrating basic Claude Code plugin functionality",
-      "version": "1.0.0",
       "author": {
         "name": "Your Team"
       },
@@ -24,7 +23,6 @@
     {
       "name": "plugin-development",
       "description": "Assist with Claude Code plugin development: scaffold, validate, review, and team-ready distribution",
-      "version": "1.4.0",
       "author": {
         "name": "Ivan Magda"
       },

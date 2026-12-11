@@ -1,353 +1,93 @@
 ---
-description: Validate plugin structure, manifest, and component files for common issues
+description: Validate a plugin or marketplace with claude plugin validate, then run extra checks the official validator doesn't cover
+argument-hint: "[path] [--strict]"
+allowed-tools: Bash(claude plugin validate *)
 ---
 
-# Validate Plugin
+# Validate a plugin or marketplace
 
-Comprehensive validation of plugin structure, configuration, and components.
+Target: `$0` if given, else the current directory. The full argument string is: $ARGUMENTS
 
-## Prerequisites
+This skill only reads and reports. Don't change files unless the user asks for fixes afterwards.
 
-- Must be run from a plugin root directory (containing `.claude-plugin/plugin.json`)
+## 1. Find what to validate
 
-## Instructions
+- If the target has `.claude-plugin/marketplace.json`, it is a marketplace root. Validate the root, then each plugin entry with a relative `source` (a marketplace run doesn't open every plugin's skill, agent, and command files: https://code.claude.com/docs/en/plugins/cli-reference#validate-a-directory).
+- Else, if it has `.claude-plugin/plugin.json`, skills, agents, commands, or hooks, it is a plugin root (the manifest is optional).
+- Else, say what you looked for and stop.
 
-### What This Command Does
+## 2. Run the official validator
 
-Performs a thorough validation of the plugin:
-
-1. **Structure validation**: Check directories and files exist
-2. **Manifest validation**: Verify plugin.json is valid and complete
-3. **Component validation**: Check commands, agents, skills, hooks
-4. **Path validation**: Ensure all paths are relative and resolve correctly
-5. **Naming validation**: Verify kebab-case conventions
-6. **Common issues**: Flag typical mistakes
-
-### Validation Steps
-
-#### 1. Check Core Structure
-
-Verify these exist:
-```
-□ .claude-plugin/plugin.json
-□ At least one component directory (commands/, agents/, skills/, or hooks/)
-```
-
-#### 2. Validate plugin.json
-
-Read and check:
-- **Valid JSON**: Can parse without errors
-- **Required fields present**: `name`, `version`, `description`
-- **Name format**: kebab-case (lowercase with hyphens)
-- **Version format**: Valid SemVer (e.g., "1.0.0")
-- **Paths are relative**: Start with `./` not `/`
-- **Author format**: If present, valid object or string
-
-Example valid structure:
-```json
-{
-  "name": "plugin-name",
-  "version": "1.0.0",
-  "description": "What the plugin does",
-  "author": {
-    "name": "Your Name"
-  },
-  "license": "MIT",
-  "keywords": ["keyword1"],
-  "commands": "./commands/",
-  "agents": "./agents/",
-  "hooks": "./hooks/hooks.json"
-}
-```
-
-#### 3. Validate Component Paths
-
-For each path in plugin.json:
-- **commands**: Check directory exists, contains .md files
-- **agents**: Check directory exists, contains .md files
-- **skills**: Check directory exists, contains skill folders with SKILL.md
-- **hooks**: Check file exists and is valid JSON
-
-#### 4. Validate Commands
-
-For each file in `commands/`:
-- **File extension**: Must be .md
-- **Frontmatter present**: Has `---` delimiters
-- **Description field**: Frontmatter includes `description`
-- **Naming**: kebab-case filename
-- **Content**: Not empty after frontmatter
-
-#### 5. Validate Skills
-
-For each directory in `skills/`:
-- **SKILL.md exists**: In uppercase
-- **Frontmatter present**: Has `---` delimiters
-- **Required fields**: `name` and `description` present
-- **Name matches directory**: Exact match, kebab-case
-- **Description is specific**: Includes when/why to use
-
-#### 6. Validate Agents
-
-For each file in `agents/`:
-- **File extension**: Must be .md
-- **Frontmatter present**: Has `---` delimiters
-- **Description field**: Present in frontmatter
-- **Naming**: kebab-case filename
-- **Content**: Not empty after frontmatter
-
-#### 7. Validate Hooks
-
-If `hooks.json` exists:
-- **Valid JSON**: Can parse without errors
-- **Proper structure**: Has `hooks` object
-- **Event names**: Valid events (PreToolUse, PostToolUse, etc.)
-- **Hook commands**: Scripts use `${CLAUDE_PLUGIN_ROOT}`
-- **Scripts exist**: Referenced scripts are present
-- **Scripts executable**: Have execute permissions
-
-### Validation Output Format
-
-Report findings in this structure:
-
-```
-🔍 Validating plugin: <plugin-name>
-
-✅ Structure
-  ✓ .claude-plugin/plugin.json exists
-  ✓ Component directories present
-
-✅ Manifest (plugin.json)
-  ✓ Valid JSON
-  ✓ Required fields: name, version, description
-  ✓ Name format: kebab-case
-  ✓ Version format: SemVer
-  ✓ Paths are relative
-
-✅ Commands (3 files)
-  ✓ commands/init.md
-  ✓ commands/validate.md
-  ✓ commands/test-local.md
-
-✅ Skills (1 skill)
-  ✓ skills/plugin-authoring/SKILL.md
-    - name matches directory: ✓
-    - description present: ✓
-
-✅ Agents (1 agent)
-  ✓ agents/plugin-reviewer.md
-
-✅ Hooks
-  ✓ hooks/hooks.json is valid
-  ✓ Scripts exist and are executable
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Validation passed: 0 errors, 0 warnings
-```
-
-### Error Reporting
-
-If issues are found, report clearly:
-
-```
-❌ Errors Found
-
-1. Manifest: plugin.json missing required field "version"
-   Fix: Add "version": "1.0.0" to .claude-plugin/plugin.json
-
-2. Command: commands/myCommand.md uses camelCase
-   Fix: Rename to commands/my-command.md (kebab-case)
-
-3. Skill: skills/MySkill/SKILL.md name doesn't match directory
-   Fix: Change frontmatter 'name' to "my-skill" (matches directory)
-
-⚠️  Warnings
-
-1. No README.md found
-   Suggestion: Create README.md with usage documentation
-
-2. No keywords in plugin.json
-   Suggestion: Add keywords array for discoverability
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-❌ Validation failed: 3 errors, 2 warnings
-```
-
-## Validation Categories
-
-### Critical (Must Fix)
-
-- Missing plugin.json
-- Invalid JSON in config files
-- Missing required fields (name, version, description)
-- Absolute paths in configuration
-- Component name mismatches (skill name ≠ directory)
-- Non-executable hook scripts
-
-### Warnings (Should Fix)
-
-- Missing README.md
-- No keywords in plugin.json
-- Empty component directories
-- Commands missing argument-hint
-- Skills without progressive disclosure structure
-
-### Suggestions (Nice to Have)
-
-- Add CHANGELOG.md
-- Include examples directory
-- Add more descriptive descriptions
-- Use consistent naming patterns
-
-## Common Issues Detected
-
-### Issue: Paths Not Relative
-
-```json
-❌ "commands": "/Users/you/plugin/commands/"
-✅ "commands": "./commands/"
-```
-
-### Issue: Name Mismatch
-
-```
-Directory: skills/code-review/
-Frontmatter: name: codeReview
-❌ Names don't match
-
-Fix: Change frontmatter to name: code-review
-```
-
-### Issue: Missing Frontmatter
-
-```markdown
-# My Command
-
-Instructions...
-```
-❌ No frontmatter with description
-
-```markdown
----
-description: What this command does
----
-
-# My Command
-
-Instructions...
-```
-✅ Has required frontmatter
-
-### Issue: Hook Script Not Executable
+For each target directory:
 
 ```bash
-$ ls -l scripts/validate.sh
--rw-r--r--  validate.sh
-❌ Not executable
-
-$ chmod +x scripts/validate.sh
-✅ Now executable
+claude plugin validate <dir>            # add --strict if the user passed --strict
 ```
 
-## Validation Checklist
+It checks the manifest (or marketplace file), the frontmatter of every skill, agent, and command file, and the hooks files. Exit `0`: passed (possibly with warnings). Exit `1`: errors (with `--strict`, warnings too). Exit `2`: the validator itself failed, for example on an unreadable path (https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate). Look up any error message in https://code.claude.com/docs/en/plugins/troubleshooting#claude-plugin-validate-reports-errors.
 
-Complete checklist used for validation:
+If the `claude` CLI isn't on `PATH`, say so, check that every JSON file parses with `jq empty <file>`, and continue with step 3.
 
-```
-Structure:
-□ .claude-plugin/plugin.json exists
-□ At least one component directory present
-□ README.md exists
+## 3. Extra checks
 
-Manifest:
-□ Valid JSON syntax
-□ name field: present, kebab-case
-□ version field: present, valid SemVer
-□ description field: present, non-empty
-□ Paths are relative (start with ./)
-□ Referenced paths exist
+Read the files and check what the official validator doesn't. For details, read the reference files under `${CLAUDE_PLUGIN_ROOT}/skills/plugin-authoring/`.
 
-Commands:
-□ .md extension
-□ Frontmatter with description
-□ kebab-case naming
-□ Non-empty content
+**Layout**
 
-Skills:
-□ Directory structure (skill-name/SKILL.md)
-□ SKILL.md in uppercase
-□ Frontmatter with name and description
-□ Name matches directory (exact, kebab-case)
+- Only `plugin.json` is inside `.claude-plugin/`; `skills/`, `agents/`, `commands/`, `hooks/` are at the plugin root (https://code.claude.com/docs/en/plugins/create#plugin-layout).
+- No root `CLAUDE.md` meant as instructions: plugins don't load it (https://code.claude.com/docs/en/plugins/components#skills).
+- Manifest path keys: if `commands`, `agents`, `outputStyles`, or `workflows` is set while the default folder also has files, those files are not loaded unless the folder is listed too. `agents` entries must be `.md` files (https://code.claude.com/docs/en/plugins/manifest-reference#how-each-key-combines-with-its-default-location).
+- No paths that leave the plugin (`..`, symlinks out of the root): they break after install (https://code.claude.com/docs/en/plugins/loading#paths-that-escape-the-plugin-directory).
 
-Agents:
-□ .md extension
-□ Frontmatter with description
-□ kebab-case naming
-□ Non-empty content
+**Skills and commands**
 
-Hooks:
-□ hooks.json valid JSON
-□ Proper structure (hooks object)
-□ Valid event names
-□ Scripts use ${CLAUDE_PLUGIN_ROOT}
-□ Scripts exist
-□ Scripts are executable (chmod +x)
-```
+- Each skill folder has a `SKILL.md`; a root-level `SKILL.md` isn't checked by the validator, so read its frontmatter yourself.
+- Each skill has a `description` that says what it does and when to use it.
+- Frontmatter field names match the reference exactly; misspelled fields are silently ignored (https://code.claude.com/docs/en/skills#frontmatter-reference).
+- Command files don't use `name` or `paths`.
+- Side-effecting skills and commands set `disable-model-invocation: true`.
+- `\$1` and the other positional placeholders are 0-based: a file that uses `\$1` for its first argument is wrong (https://code.claude.com/docs/en/skills#available-string-substitutions).
 
-## After Validation
+**Agents**
 
-### If Validation Passes
+- `name` and `description` present; `name` has no `:`.
+- No `permissionMode`, `hooks`, `mcpServers`, or `initialPrompt`: plugin agents ignore them (https://code.claude.com/docs/en/plugins/components#frontmatter-fields-in-plugin-agents).
 
-```
-✅ Plugin is valid and ready for testing!
+**Hooks**
 
-Next steps:
-1. Test locally: /plugin-development:test-local
-2. Create dev marketplace and install
-3. Test all commands and features
-4. Register in team marketplace when ready
-```
+- Every script a hook references exists and is executable (`test -x`).
+- Shell-form commands quote the plugin-root path, and scripts are referenced through that placeholder rather than relative paths (https://code.claude.com/docs/en/plugins/manifest-reference#quoting-and-path-separators).
+- Event names match the documented events exactly (case-sensitive).
+- Scripts that read JSON guard against a missing `jq`, and blocking hooks exit `2` (exit `1` doesn't block) (https://code.claude.com/docs/en/hooks#exit-code-output).
 
-### If Validation Fails
+**Marketplace (if any)**
+
+- Each entry `name` equals the plugin's `plugin.json` `name` (https://code.claude.com/docs/en/plugins/create-marketplace#keep-the-entry-name-and-the-manifest-name-the-same).
+- `version` isn't set in both the entry and `plugin.json` (https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version).
+- Relative `source` values start with `./`.
+
+**Release readiness**
+
+- `version`, `description`, `author` set (or `version` omitted on purpose to track commits).
+- `README.md` at the plugin root with an install line.
+
+## 4. Report
 
 ```
-❌ Please fix the errors above before testing.
+Validating <dir>
 
-Need help?
-- Review error messages for specific fixes
-- Check best practices: see the `plugin-authoring` skill (`skills/plugin-authoring/`)
-- Common issues documented in examples
+Official validator: PASSED | PASSED WITH WARNINGS | FAILED (exit <n>)
+  <errors and warnings, verbatim>
+
+Extra checks:
+  Errors (will break loading or behavior):
+    - <file:line> <problem> -> <fix> (<doc link>)
+  Warnings (likely mistakes):
+    - ...
+  Notes:
+    - ...
+
+Next: <fix the errors | /plugin-development:test-local | ready to release>
 ```
 
-## Example Usage
-
-**Input**: `/plugin-development:validate`
-
-**Output**:
-```
-🔍 Validating plugin: my-awesome-plugin
-
-✅ All checks passed
-✓ Structure correct
-✓ Manifest valid
-✓ 5 commands validated
-✓ 2 skills validated
-✓ 1 agent validated
-✓ Hooks configured correctly
-
-✅ Plugin ready for testing!
-```
-
-## Best Practices
-
-1. **Validate often**: Run before testing or commits
-2. **Fix errors first**: Address critical issues before warnings
-3. **Read messages carefully**: Each error includes fix instructions
-4. **Use debug mode**: Run `claude --debug` for deep inspection
-5. **Incremental fixes**: Fix and re-validate one issue at a time
-
-## Notes
-
-- This command only reads files (no modifications)
-- Validation is comprehensive but not exhaustive
-- Some issues may only appear during runtime testing
-- Always test in a dev marketplace after validation passes
+Offer to fix the errors; make changes only after the user agrees.

@@ -1,37 +1,19 @@
 {
-  "description": "Auto-validate basic plugin structure and format code after edits",
+  "description": "Validate plugin and marketplace files after edits, then run the formatter stub",
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/validate-plugin.sh",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/format-or-lint.sh",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "startup",
-        "hooks": [
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/validate-plugin.sh\"",
+            "timeout": 60
+          },
           {
             "type": "command",
-            "command": "echo '✓ plugin-development loaded: Use /plugin-development:init to scaffold a new plugin'"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/format-or-lint.sh\"",
+            "timeout": 30
           }
         ]
       }
