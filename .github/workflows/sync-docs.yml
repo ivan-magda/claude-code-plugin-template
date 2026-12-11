@@ -62,9 +62,15 @@ jobs:
           } >> "$RUNNER_TEMP/report.md"
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
+      # Every run, so a quiet week still shows how many pages were checked.
       - name: Publish the report to the run summary
-        if: always() && steps.sync.outputs.changed == 'true'
-        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/report.md" ]; then
+            cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report: the download step didn't finish." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Open or update the pull request
         if: steps.sync.outputs.changed == 'true'
