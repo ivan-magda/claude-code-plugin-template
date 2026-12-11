@@ -34,6 +34,7 @@ normalize() {
   sed -E 's#(mintcdn\.com/claude-code/)[^/]+/#\1_/#g; s#(\.(svg|png|jpg|jpeg|gif|webp))\?[^) ]*#\1#g' "$1"
 }
 
+checked=0
 changed=()
 added=()
 failed=()
@@ -41,6 +42,7 @@ moved=()
 
 while read -r file path _; do
   case "$file" in ''|'#'*|skip) continue ;; esac
+  checked=$((checked + 1))
   out="$TMP/page.md"
   if ! final=$(curl -fsSL --retry 3 --max-time 60 -o "$out" -w '%{url_effective}' "$BASE/$path.md"); then
     failed+=("$file ($BASE/$path)")
@@ -91,6 +93,8 @@ fi
 list() { if [ $# -eq 0 ]; then echo "- none"; else printf -- '- `%s`\n' "$@"; fi; }
 {
   echo "## Docs sync $today"
+  echo
+  echo "Checked $checked pages from scripts/docs-pages.txt against https://code.claude.com/docs/en/."
   echo
   echo "### Pages changed (${#changed[@]})"
   list ${changed[@]+"${changed[@]}"}
