@@ -1,440 +1,111 @@
-# Plugin Organization Best Practices
+# Organizing a plugin
 
-Guidelines for structuring well-organized, maintainable Claude Code plugins.
+How to decide what goes in a plugin and how to lay it out. Exact paths, manifest keys, and how custom paths combine with defaults are in [../schemas/plugin-manifest.md](../schemas/plugin-manifest.md#standard-layout). Naming is in [naming-conventions.md](naming-conventions.md).
 
-## Directory Structure
+## Do you need a plugin at all?
 
-### Standard Layout
+Skills, subagents, hooks, and MCP servers all work without a plugin: a skill in `~/.claude/skills/` or `.claude/skills/` is enough for one person or one repo. Package a plugin when you want several of them shipped as one unit, installed in many projects, versioned, or shared through a marketplace. [overview#decide-whether-you-need-a-plugin](https://code.claude.com/docs/en/plugins/overview#decide-whether-you-need-a-plugin)
 
-```
-plugin-name/
-├── .claude-plugin/
-│   └── plugin.json           # Manifest only
-├── commands/                 # Slash commands (*.md)
-├── agents/                   # Sub-agents (*.md)
-├── skills/                   # Skills (folders with SKILL.md)
-├── hooks/                    # Hook configurations
-│   └── hooks.json            # Main hook config file
-├── scripts/                  # Hook scripts, utilities
-└── README.md                 # User-facing documentation
-```
+An existing `.claude/` setup can be converted: [create#convert-an-existing-claude-setup](https://code.claude.com/docs/en/plugins/create#convert-an-existing-claude-setup).
 
-### Key Principles
+## Pick the component for the job
 
-1. **Manifest isolation**: Only `plugin.json` goes in `.claude-plugin/`
-2. **Component separation**: Keep commands, agents, skills, and hooks in separate directories
-3. **Relative paths**: All paths in manifests are relative to plugin root
-4. **Default directories**: Standard directories (`commands/`, `agents/`, `skills/`, `hooks/`) are automatically discovered
-5. **Flat commands**: Command files go directly in `commands/`, not subdirectories (unless using custom paths)
-6. **Nested skills**: Skills are folders with `SKILL.md` + support files
-7. **Custom paths**: Use component fields in `plugin.json` only for non-standard locations
+| You want | Use | Why |
+| :- | :- | :- |
+| An action the user triggers (`/my-plugin:deploy`) | Skill with `disable-model-invocation: true` | Skills are the current form of commands; the flag keeps Claude from running side effects on its own |
+| Knowledge or a procedure Claude applies when relevant | Skill (model-invocable) | Claude loads it from its `description` |
+| Background knowledge users never type | Skill with `user-invocable: false` | Hidden from the `/` menu, still loaded by Claude |
+| A focused worker with its own context and tool limits | Agent (`agents/*.md`) | Runs in a separate context; returns a summary |
+| A rule that must hold every time | Hook | Runs on its event whether or not Claude follows instructions ([components#skills](https://code.claude.com/docs/en/plugins/components#skills)) |
+| A judgment call at a lifecycle point | `prompt` or `agent` hook | Model-evaluated condition ([hooks-guide#prompt-based-hooks](https://code.claude.com/docs/en/hooks-guide#prompt-based-hooks)) |
+| Tools from an external system | MCP server (`.mcp.json`) | Claude gets new tools |
+| Code intelligence for a language | LSP server (`.lsp.json`) | [code-intelligence](https://code.claude.com/docs/en/plugins/code-intelligence) |
+| Something that watches a log or status in the background | Monitor (`monitors/monitors.json`) | Output reaches Claude as notifications ([components#monitors](https://code.claude.com/docs/en/plugins/components#monitors)) |
+| A CLI tool Claude runs by name | `bin/` | On the Bash tool's `PATH` while enabled ([components#executables](https://code.claude.com/docs/en/plugins/components#executables)) |
+| Orchestration of many subagents | Workflow (`workflows/*.js`) | [workflows#distribute-a-workflow-in-a-plugin](https://code.claude.com/docs/en/workflows#distribute-a-workflow-in-a-plugin) |
+| Panes, bands, or JavaScript event handlers inside Claude Code | Mod (hooks module) | [mods/overview](https://code.claude.com/docs/en/plugins/mods/overview); use the built-in `/plugin-authoring` skill to write one |
 
-## File Naming
+Details for MCP, LSP, monitors, `bin/`, output styles, themes, channels, workflows, and mods: [../schemas/other-components.md](../schemas/other-components.md).
 
-### Commands
+## Layout patterns
 
-- **Format**: `command-name.md`
-- **Case**: kebab-case (lowercase with hyphens)
-- **Examples**: `init.md`, `add-command.md`, `validate.md`
+Keep everything at the plugin root except `plugin.json`, which is the only file in `.claude-plugin/`. [create#plugin-layout](https://code.claude.com/docs/en/plugins/create#plugin-layout)
 
-### Agents
+**Skill-only plugin** (the common case):
 
-- **Format**: `agent-name.md`
-- **Case**: kebab-case
-- **Examples**: `code-reviewer.md`, `test-analyzer.md`
-
-### Skills
-
-- **Format**: `skill-name/SKILL.md` (directory + SKILL.md)
-- **Case**: kebab-case for directory
-- **Examples**: `plugin-authoring/SKILL.md`, `code-review/SKILL.md`
-
-### Hooks
-
-- **Standard**: `hooks.json` (one per plugin)
-- **Scripts**: `scripts/script-name.sh` (kebab-case)
-
-## Skill Organization
-
-### Progressive Disclosure Pattern
-
-Keep `SKILL.md` concise (< 500 lines) and link to detailed files:
-
-```
-skills/my-skill/
-├── SKILL.md              # Main skill definition (concise)
-├── schemas/              # Data format documentation
-│   └── config-schema.md
-├── templates/            # Reusable templates
-│   └── config-template.json
-├── examples/             # Usage examples
-│   └── basic-usage.md
-└── best-practices/       # Detailed guidance
-    └── patterns.md
-```
-
-### SKILL.md Structure
-
-```markdown
----
-name: skill-name
-description: What and when (concise, < 200 chars)
-allowed-tools: Read, Grep, Glob
----
-
-# Skill Name
-
-[2-3 sentence overview]
-
-## Quick Links
-- [Reference 1](./reference1.md)
-- [Reference 2](./reference2.md)
-
-## [Concise sections...]
-```
-
-## Command Organization
-
-### Simple Plugins
-
-For plugins with few commands (< 5):
-
-```
-commands/
-├── command1.md
-├── command2.md
-└── command3.md
-```
-
-### Complex Plugins
-
-For plugins with many related commands, consider namespacing:
-
-```
-commands/
-├── git-commit.md
-├── git-push.md
-├── git-branch.md
-├── test-unit.md
-├── test-integration.md
-└── test-e2e.md
-```
-
-Commands are invoked as `/plugin-name:git-commit`, etc.
-
-## Hook Organization
-
-### Simple Hooks
-
-Hooks configuration goes in `hooks/hooks.json`:
-
-```
-hooks/
-└── hooks.json
-```
-
-Alternatively, hooks can be defined inline in `plugin.json` or specified via the `hooks` field:
-
-```json
-{
-  "name": "my-plugin",
-  "hooks": "./hooks/hooks.json"
-}
-```
-
-Or inline configuration:
-
-```json
-{
-  "name": "my-plugin",
-  "hooks": {
-    "PostToolUse": [...]
-  }
-}
-```
-
-### Complex Hooks
-
-With multiple scripts, organize them under `hooks/scripts/`:
-
-```
-hooks/
-├── hooks.json
-└── scripts/
-    ├── pre-write-validation.sh
-    ├── post-write-format.sh
-    └── session-start-info.sh
-```
-
-Reference scripts using the `${CLAUDE_PLUGIN_ROOT}` environment variable:
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/pre-write-validation.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-## Documentation Structure
-
-### README.md (Required)
-
-User-facing documentation:
-
-```markdown
-# Plugin Name
-
-Brief description
-
-## Installation
-
-[How to install]
-
-## Usage
-
-[Commands, examples]
-
-## Configuration
-
-[If applicable]
-```
-
-### Additional Docs
-
-For complex plugins:
-
-```
-docs/
-├── getting-started.md
-├── api-reference.md
-├── troubleshooting.md
-└── examples/
-    ├── basic.md
-    └── advanced.md
-```
-
-## Size Guidelines
-
-### Keep Components Focused
-
-- **Commands**: 50-200 lines (including examples)
-- **Skills**: SKILL.md < 500 lines, plus support files
-- **Agents**: 100-400 lines
-- **Hooks**: Keep scripts fast (< 1 second runtime)
-
-### When to Split
-
-Consider splitting when:
-- Single skill > 500 lines → Create multiple skills
-- Many related commands → Create separate plugins
-- Complex logic → Move to support files with progressive disclosure
-
-## Common Patterns
-
-### Multi-Component Plugin
-
-Combines multiple component types:
-
-```
-my-dev-tools/
+```text
+my-plugin/
 ├── .claude-plugin/plugin.json
-├── commands/          # Quick actions
-│   ├── format.md
-│   └── lint.md
-├── agents/            # Deep analysis
-│   └── code-reviewer.md
-├── skills/            # Ambient guidance
-│   └── code-review/SKILL.md
-└── hooks/             # Automation
-    ├── hooks.json
-    └── scripts/
+└── skills/
+    └── review/
+        ├── SKILL.md
+        └── checklist.md        # loaded only when SKILL.md points Claude to it
 ```
 
-### Command-Only Plugin
+**Skills plus automation:**
 
-Simple plugins with just commands:
-
-```
-utility-commands/
+```text
+my-plugin/
 ├── .claude-plugin/plugin.json
-├── commands/
-│   ├── command1.md
-│   ├── command2.md
-│   └── command3.md
-└── README.md
+├── skills/<name>/SKILL.md
+├── agents/<name>.md
+├── hooks/hooks.json            # {"hooks": {...}}
+├── scripts/                    # convention only; hooks reference "${CLAUDE_PLUGIN_ROOT}/scripts/..."
+└── .mcp.json
 ```
 
-### Skill-Focused Plugin
+**Single-skill plugin:** a `SKILL.md` at the plugin root, with no `skills/` folder and no `skills` key, loads as one skill. Set its `name`, or a marketplace install names it after the cache directory. [components#skills](https://code.claude.com/docs/en/plugins/components#skills)
 
-Domain expertise plugins:
+**Marketplace repo with several plugins** (this repository's shape):
 
-```
-framework-expert/
-├── .claude-plugin/plugin.json
-├── skills/
-│   └── framework-guidance/
-│       ├── SKILL.md
-│       ├── schemas/
-│       ├── templates/
-│       └── examples/
-└── README.md
+```text
+repo/
+├── .claude-plugin/marketplace.json
+└── plugins/
+    ├── plugin-a/   (.claude-plugin/plugin.json, skills/, ...)
+    └── plugin-b/
 ```
 
-## Versioning
+Entries use relative sources such as `"./plugins/plugin-a"`. See [../schemas/marketplace-schema.md](../schemas/marketplace-schema.md).
 
-### Plugin Versioning
+## Rules that shape the layout
 
-Use **SemVer** in `plugin.json`:
-- **Major** (1.0.0): Breaking changes
-- **Minor** (0.1.0): New features, backward compatible
-- **Patch** (0.0.1): Bug fixes
+- **Stay inside the plugin directory.** Installed plugins are copied to a cache, so `../shared` and symlinks that leave the plugin aren't available after install. [loading#paths-that-escape-the-plugin-directory](https://code.claude.com/docs/en/plugins/loading#paths-that-escape-the-plugin-directory)
+- **Reference bundled files through variables.** `${CLAUDE_PLUGIN_ROOT}` (changes on every update; read-only use) and `${CLAUDE_PLUGIN_DATA}` (survives updates; for `node_modules`, venvs, caches). [manifest-reference#environment-variables](https://code.claude.com/docs/en/plugins/manifest-reference#environment-variables)
+- **Prefer default folders.** Only set a manifest path key when a component lives elsewhere, and check whether that key replaces or adds to the default scan. [manifest-reference#how-each-key-combines-with-its-default-location](https://code.claude.com/docs/en/plugins/manifest-reference#how-each-key-combines-with-its-default-location)
+- **No root `CLAUDE.md` for instructions.** It isn't loaded from a plugin; write a skill. [components#skills](https://code.claude.com/docs/en/plugins/components#skills)
+- **Node dependencies:** a marketplace install runs a registry-only install for `package.json` plus a supported lockfile. Don't rely on install scripts. [loading#nodejs-package-dependencies](https://code.claude.com/docs/en/plugins/loading#nodejs-package-dependencies)
 
-### Change Documentation
+## Keep the context cost low
 
-Maintain `CHANGELOG.md`:
+An enabled plugin is part of every session. Each skill, agent, and command that Claude can invoke on its own puts its name and description in context on every turn; the full text loads only when used. [overview#what-an-enabled-plugin-adds-to-your-sessions](https://code.claude.com/docs/en/plugins/overview#what-an-enabled-plugin-adds-to-your-sessions)
 
-```markdown
-# Changelog
+- Set `disable-model-invocation: true` on user-only actions; their descriptions then stay out of context.
+- Write short, specific descriptions. `description` plus `when_to_use` is cut at 1,536 characters in the listing anyway. [skills#frontmatter-reference](https://code.claude.com/docs/en/skills#frontmatter-reference)
+- Keep `SKILL.md` under 500 lines. Put detail in sibling files and say in `SKILL.md` what each contains and when to read it. [skills#add-supporting-files](https://code.claude.com/docs/en/skills#add-supporting-files)
+- Put the most important instructions first: after compaction only the first 5,000 tokens of a re-attached skill are kept. [skills#skill-content-lifecycle](https://code.claude.com/docs/en/skills#skill-content-lifecycle)
+- Measure: [measure#measure-what-a-plugin-costs](https://code.claude.com/docs/en/plugins/measure#measure-what-a-plugin-costs).
 
-## [1.1.0] - 2024-01-15
-### Added
-- New command: validate-all
+## Split or combine?
 
-### Changed
-- Improved error messages
+- One plugin per coherent purpose. Users enable and disable whole plugins, so unrelated features in one plugin force an all-or-nothing choice.
+- If plugin B can't work without plugin A, declare it in `dependencies` instead of copying A's files. [dependencies](https://code.claude.com/docs/en/plugins/dependencies)
+- Hooks are the one component without a namespace: a hook defined both in settings and in a plugin runs twice. Don't duplicate a user's existing hook in your plugin. [create#convert-an-existing-claude-setup](https://code.claude.com/docs/en/plugins/create#convert-an-existing-claude-setup)
 
-## [1.0.0] - 2024-01-01
-### Added
-- Initial release
-```
+## Documentation and release files
 
-## Testing Organization
+- `README.md` at the plugin root with what it does, an install line, and its commands. `claude plugin validate` gives README advice. [cli-reference#advice-on-the-readme](https://code.claude.com/docs/en/plugins/cli-reference#advice-on-the-readme)
+- A `CHANGELOG.md` and a `LICENSE` file are good practice, not requirements.
+- Versioning and release flow: [distribution.md](distribution.md).
 
-### Test Structure
+## Sources
 
-```
-tests/
-├── commands/
-│   ├── test-command1.sh
-│   └── test-command2.sh
-├── hooks/
-│   ├── test-validation.sh
-│   └── test-formatting.sh
-└── integration/
-    └── test-workflow.sh
-```
-
-### Validation Scripts
-
-Keep in `scripts/` for reuse:
-
-```
-scripts/
-├── validate-plugin.sh      # Used by hooks
-├── validate-commands.sh    # Used by tests
-└── validate-manifest.sh    # Used by CI
-```
-
-## Anti-Patterns
-
-### ❌ Don't: Components in .claude-plugin/
-
-```
-.claude-plugin/
-├── plugin.json
-├── commands/        # Wrong!
-└── hooks.json       # Wrong!
-```
-
-### ✅ Do: Components at Plugin Root
-
-```
-.claude-plugin/
-└── plugin.json      # Only manifest
-commands/            # At root
-hooks/               # At root
-```
-
-### ❌ Don't: Specify Default Paths in Manifest
-
-```json
-{
-  "name": "my-plugin",
-  "commands": "./commands/",
-  "agents": "./agents/"
-}
-```
-
-### ✅ Do: Omit Component Fields When Using Default Directories
-
-```json
-{
-  "name": "my-plugin"
-}
-```
-
-When using standard directories (`commands/`, `agents/`, `skills/`, `hooks/`), they are automatically discovered and you don't need to specify them in `plugin.json`. Only use component fields (`commands`, `agents`, etc.) when:
-1. Using non-standard directory names (e.g., `./custom-commands/`)
-2. Including specific individual files (e.g., `["./commands/special.md"]`)
-3. Combining custom paths with default paths
-
-### ❌ Don't: Absolute Paths
-
-```json
-{
-  "commands": ["/Users/you/plugins/my-plugin/commands/cmd.md"]
-}
-```
-
-### ✅ Do: Relative Paths (for custom paths only)
-
-```json
-{
-  "commands": ["./custom/cmd.md"]
-}
-```
-
-### ❌ Don't: Monolithic Skills
-
-```markdown
-# SKILL.md (3000 lines)
-[Everything in one file...]
-```
-
-### ✅ Do: Progressive Disclosure
-
-```markdown
-# SKILL.md (400 lines)
-Quick Links:
-- [Details](./details.md)
-- [Examples](./examples/)
-```
-
-## Summary Checklist
-
-```
-□ Manifest isolated in .claude-plugin/
-□ Components at plugin root (not inside .claude-plugin/)
-□ Default directories (commands/, agents/, skills/, hooks/) are automatically discovered
-□ Component fields in plugin.json only when using custom paths
-□ Kebab-case naming throughout
-□ Relative paths in all configs (start with ./)
-□ Skills use progressive disclosure
-□ Commands are focused (< 200 lines)
-□ Scripts are executable
-□ Hooks reference scripts using ${CLAUDE_PLUGIN_ROOT}
-□ README.md documents usage
-□ Version follows SemVer
-□ CHANGELOG.md tracks changes
-```
+- https://code.claude.com/docs/en/plugins/overview
+- https://code.claude.com/docs/en/plugins/create
+- https://code.claude.com/docs/en/plugins/components
+- https://code.claude.com/docs/en/plugins/manifest-reference
+- https://code.claude.com/docs/en/plugins/loading
+- https://code.claude.com/docs/en/plugins/measure
+- https://code.claude.com/docs/en/plugins/dependencies
+- https://code.claude.com/docs/en/skills
+- https://code.claude.com/docs/en/workflows

@@ -1,25 +1,30 @@
-# Example: Simple Plugin
+# Example: a simple plugin
 
-This example shows a minimal but complete Claude Code plugin.
+A complete, minimal plugin with one user-triggered skill and one skill Claude applies on its own. It passes `claude plugin validate` as written.
 
-## Directory Structure
+## Layout
 
-```
-my-greeting-plugin/
+```text
+greeting-tools/
 ├── .claude-plugin/
 │   └── plugin.json
-├── commands/
-│   └── greet.md
+├── skills/
+│   ├── greet/
+│   │   └── SKILL.md          # /greeting-tools:greet  (user-triggered)
+│   └── tone-guide/
+│       └── SKILL.md          # loaded by Claude when relevant
 └── README.md
 ```
 
-## plugin.json
+Only `plugin.json` goes inside `.claude-plugin/`; `skills/` sits at the plugin root. [create#plugin-layout](https://code.claude.com/docs/en/plugins/create#plugin-layout)
+
+## `.claude-plugin/plugin.json`
 
 ```json
 {
-  "name": "my-greeting-plugin",
-  "version": "1.0.0",
-  "description": "A simple greeting plugin",
+  "name": "greeting-tools",
+  "version": "0.1.0",
+  "description": "Greet people in a consistent team voice",
   "author": {
     "name": "Your Name"
   },
@@ -28,108 +33,103 @@ my-greeting-plugin/
 }
 ```
 
-**Note**: No `commands` field needed since we're using the standard `commands/` directory.
+`name` is the only required field. `version`, `description`, and `author` are set because `claude plugin validate` warns when they're missing. No `skills` key: the default `skills/` folder is scanned automatically. [manifest-reference#fields](https://code.claude.com/docs/en/plugins/manifest-reference#fields)
 
-## commands/greet.md
+## `skills/greet/SKILL.md`
 
 ```markdown
 ---
-description: Greet the user with a personalized message
-argument-hint: [name]
+description: Greet someone by name in the team's voice. Use when the user asks to greet or welcome a person.
+argument-hint: "[name]"
+disable-model-invocation: true
 ---
 
-# Greet Command
+Greet $ARGUMENTS warmly in one or two sentences.
 
-Provide a warm, friendly greeting to the user.
-
-## Instructions
-
-1. If the user provided a name via `$ARGUMENTS`, greet them personally
-2. If no name provided, use a generic friendly greeting
-3. Add a fun emoji to make it welcoming
-
-## Examples
-
-**Input**: `/my-greeting-plugin:greet Alice`
-**Output**: "Hello, Alice! 👋 Great to see you!"
-
-**Input**: `/my-greeting-plugin:greet`
-**Output**: "Hello there! 👋 How can I help you today?"
+- If no name was given, ask for one.
+- Follow the tone rules in the tone-guide skill.
 ```
 
-## README.md
+- The folder name `greet` becomes `/greeting-tools:greet`. [skills#how-a-skill-gets-its-command-name](https://code.claude.com/docs/en/skills#how-a-skill-gets-its-command-name)
+- `disable-model-invocation: true` makes it a user-triggered action: Claude won't run it unprompted, and its description doesn't take up context every turn. [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+- `$ARGUMENTS` is replaced with whatever the user typed after the command. [skills#available-string-substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions)
+
+## `skills/tone-guide/SKILL.md`
 
 ```markdown
-# My Greeting Plugin
+---
+description: Team voice for greetings, welcome messages, and introductions. Use when writing any greeting or welcome text.
+user-invocable: false
+---
 
-A simple example plugin that demonstrates Claude Code plugin basics.
+- Friendly, not effusive. No exclamation marks in a row.
+- Use the person's name once.
+- Keep it under 40 words.
+```
 
-## Installation
+`user-invocable: false` hides it from the `/` menu; Claude still loads it when a request matches the description. [skills#control-who-invokes-a-skill](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
 
-From a marketplace:
+## `README.md`
+
+````markdown
+# greeting-tools
+
+Greets people in a consistent team voice.
+
+## Install
+
+```
+/plugin marketplace add your-org/your-marketplace
+/plugin install greeting-tools@your-marketplace
+```
+
+## Use
+
+`/greeting-tools:greet Alice`
+````
+
+`claude plugin validate` gives advice on the README's install line. [cli-reference#advice-on-the-readme](https://code.claude.com/docs/en/plugins/cli-reference#advice-on-the-readme)
+
+## Try it
+
 ```bash
-/plugin install my-greeting-plugin@marketplace-name
+claude plugin validate ./greeting-tools
+claude --plugin-dir ./greeting-tools
 ```
 
-## Usage
+Then in the session: `/greeting-tools:greet Alice`. After editing a file, run `/reload-plugins`. [create#test-and-debug](https://code.claude.com/docs/en/plugins/create#test-and-debug)
 
-```bash
-/my-greeting-plugin:greet [name]
-```
+## Add it to a marketplace
 
-## Examples
-
-- `/my-greeting-plugin:greet World` - Greet with a name
-- `/my-greeting-plugin:greet` - Generic greeting
-```
-
-## Adding to a Marketplace
-
-In your marketplace's `.claude-plugin/marketplace.json`:
+In the marketplace repo's `.claude-plugin/marketplace.json`:
 
 ```json
 {
+  "name": "your-marketplace",
+  "owner": { "name": "Your Team" },
   "plugins": [
     {
-      "name": "my-greeting-plugin",
-      "description": "A simple greeting plugin",
-      "version": "1.0.0",
-      "author": {
-        "name": "Your Name"
-      },
-      "source": "./plugins/my-greeting-plugin",
-      "category": "examples",
-      "tags": ["greeting", "example"]
+      "name": "greeting-tools",
+      "source": "./plugins/greeting-tools",
+      "description": "Greet people in a consistent team voice"
     }
   ]
 }
 ```
 
-## Testing Locally
+The entry `name` matches the manifest `name`; a relative `source` starts with `./`. Fields and source types: [../schemas/marketplace-schema.md](../schemas/marketplace-schema.md). The full local test loop: [testing-workflow.md](testing-workflow.md).
 
-1. Create the plugin structure
-2. Create a dev marketplace:
-   ```bash
-   mkdir -p dev-marketplace/.claude-plugin
-   ```
-3. Create `dev-marketplace/.claude-plugin/marketplace.json` (see above)
-4. Add marketplace:
-   ```bash
-   /plugin marketplace add ./dev-marketplace
-   ```
-5. Install plugin:
-   ```bash
-   /plugin install my-greeting-plugin@dev-marketplace
-   ```
-6. Test command:
-   ```bash
-   /my-greeting-plugin:greet World
-   ```
+## What this example shows
 
-## Key Takeaways
+- Skills, not `commands/`, for new work: `commands/` is the older form. [components#commands](https://code.claude.com/docs/en/plugins/components#commands)
+- One action skill (`disable-model-invocation: true`) and one knowledge skill (`user-invocable: false`).
+- No manifest path keys: default folders are discovered automatically.
+- Validate first, then load with `--plugin-dir`.
 
-- **Minimal structure**: Only `.claude-plugin/plugin.json` and `commands/` are required
-- **Frontmatter**: Commands need `description` (and optionally `argument-hint`)
-- **Namespacing**: Commands are called with `/plugin-name:command-name`
-- **Arguments**: Access via `$ARGUMENTS` or `$1`, `$2`, etc.
-- **Standard paths**: No need to specify component fields in `plugin.json` when using standard directories
+## Sources
+
+- https://code.claude.com/docs/en/plugins/create
+- https://code.claude.com/docs/en/plugins/components
+- https://code.claude.com/docs/en/plugins/manifest-reference
+- https://code.claude.com/docs/en/plugins/cli-reference
+- https://code.claude.com/docs/en/skills

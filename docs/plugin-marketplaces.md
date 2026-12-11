@@ -1,835 +1,242 @@
-# Plugin marketplaces
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://code.claude.com/docs/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
 
-> Create and manage plugin marketplaces to distribute Claude Code extensions across teams and communities.
+> ## Documentation Index
+> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
 
-Plugin marketplaces are catalogs of available plugins that make it easy to discover, install, and manage Claude Code extensions. This guide shows you how to use existing marketplaces and create your own for team distribution.
+# Create a marketplace
 
-## Overview
+> Build a plugin marketplace from a marketplace.json file and test it locally before you host it.
 
-A marketplace is a JSON file that lists available plugins and describes where to find them. Marketplaces provide:
+A plugin marketplace is a directory or repository with a `.claude-plugin/marketplace.json` file that lists your plugins and where to fetch each one. You push the directory to a git host, and anyone with access registers it in Claude Code with one command and installs your plugins from it.
 
-* **Centralized discovery**: Browse plugins from multiple sources in one place
-* **Version management**: Track and update plugin versions automatically
-* **Team distribution**: Share required plugins across your organization
-* **Flexible sources**: Support for git repositories, GitHub repos, local paths, and package managers
+Create your own marketplace when you want a group you choose, such as your team or your organization, to install your plugins and keep receiving your updates from a catalog you control. The repository can be private, it can list as many plugins as you like, and an administrator can [require it on every machine](https://code.claude.com/docs/en/plugins/org.md).
 
-### Prerequisites
+> [!NOTE]
+>
+> These cases are covered on other pages:
+>
+> * **Sharing one plugin with a few people**: send them the plugin's directory or a `.zip` of it. See [Share a plugin without a marketplace](https://code.claude.com/docs/en/plugins/publish.md#share-a-plugin-without-a-marketplace).
+> * **Offering a plugin to everyone**: submit it to Anthropic's directory. See [Submit to Anthropic's directory](https://code.claude.com/docs/en/plugins/publish.md#submit-to-anthropics-directory).
+> * **Using a plugin yourself**: load it with `--plugin-dir` or save it in your skills directory. See [Develop without a marketplace](https://code.claude.com/docs/en/plugins/create.md#develop-without-a-marketplace).
 
-* Claude Code installed and running
-* Basic familiarity with JSON file format
-* For creating marketplaces: Git repository or local development environment
+Start with [Create a marketplace](#create-a-marketplace) to build one on your own machine and install a plugin from it, then [add more plugin entries](#add-plugin-entries).
 
-## Add and use marketplaces
+## Create a marketplace
 
-Add marketplaces using the `/plugin marketplace` commands to access plugins from different sources:
+The following steps create a marketplace on your machine, add a plugin to it, register it in Claude Code, and install the plugin from it. That is the whole loop, and it's the same loop your users go through once you host the marketplace somewhere they can reach. Run every command in your shell, from the directory where you want `my-marketplace/` created.
 
-### Add GitHub marketplaces
+You need a plugin to list. The example uses `my-first-plugin` from [Create your first plugin](https://code.claude.com/docs/en/plugins/create.md#create-your-first-plugin), a plugin with one skill that you run as `/my-first-plugin:hello`; build it first if you don't have a plugin yet. To use a plugin of your own instead, substitute its directory and its `name` wherever the steps say `my-first-plugin`. For what a plugin directory can contain, see the [plugin directory explorer](https://code.claude.com/docs/en/plugins/components.md#explore-the-plugin-directory).
 
-```shell Add a GitHub repository containing .claude-plugin/marketplace.json theme={null}
-/plugin marketplace add owner/repo
+**1. Set up the marketplace directory**
+
+A marketplace is a directory with a `.claude-plugin/marketplace.json` file, plus the plugins it lists. Create the marketplace directory and its `.claude-plugin/` folder, then copy your plugin in under `plugins/`:
+
+```bash theme={null}
+mkdir -p my-marketplace/.claude-plugin my-marketplace/plugins
+cp -r my-first-plugin my-marketplace/plugins/
 ```
 
-### Add Git repositories
+Check that the plugin is valid where it now sits, so that any later error is about the marketplace and not the plugin:
 
-```shell Add any git repository theme={null}
-/plugin marketplace add https://gitlab.com/company/plugins.git
+```bash theme={null}
+claude plugin validate ./my-marketplace/plugins/my-first-plugin
 ```
 
-### Add local marketplaces for development
+The last line of the output reads `✔ Validation passed`.
 
-```shell Add local directory containing .claude-plugin/marketplace.json theme={null}
-/plugin marketplace add ./my-marketplace
-```
+**2. Create the marketplace file**
 
-```shell Add direct path to marketplace.json file theme={null}
-/plugin marketplace add ./path/to/marketplace.json
-```
+Save `marketplace.json` at `my-marketplace/.claude-plugin/marketplace.json`. The file requires a `name`, an `owner`, and a `plugins` array.
 
-```shell Add remote marketplace.json via URL theme={null}
-/plugin marketplace add https://url.of/marketplace.json
-```
+Each object in `plugins` is a plugin entry and needs a `name` and a `source`. Write the entry's `source` as a path from the marketplace root. The root is `my-marketplace/`, the directory that contains `.claude-plugin/`.
 
-### Install plugins from marketplaces
-
-Once you've added marketplaces, install plugins directly:
-
-```shell Install from any known marketplace theme={null}
-/plugin install plugin-name@marketplace-name
-```
-
-```shell Browse available plugins interactively theme={null}
-/plugin
-```
-
-### Verify marketplace installation
-
-After adding a marketplace:
-
-1. **List marketplaces**: Run `/plugin marketplace list` to confirm it's added
-2. **Browse plugins**: Use `/plugin` to see available plugins from your marketplace
-3. **Test installation**: Try installing a plugin to verify the marketplace works correctly
-
-## Configure team marketplaces
-
-Set up automatic marketplace installation for team projects by specifying required marketplaces in `.claude/settings.json`:
-
-```json  theme={null}
+```json my-marketplace/.claude-plugin/marketplace.json theme={null}
 {
-  "extraKnownMarketplaces": {
-    "team-tools": {
-      "source": {
-        "source": "github",
-        "repo": "your-org/claude-plugins"
-      }
-    },
-    "project-specific": {
-      "source": {
-        "source": "git",
-        "url": "https://git.example.com/project-plugins.git"
-      }
-    }
-  }
-}
-```
-
-When team members trust the repository folder, Claude Code automatically installs these marketplaces and any plugins specified in the `enabledPlugins` field.
-
-### Private repositories
-
-Claude Code supports installing plugins from private repositories. For manual installation and updates, Claude Code uses your existing git credential helpers, so HTTPS access via `gh auth login`, macOS Keychain, or `git-credential-store` works the same as in your terminal. SSH access works as long as the host is already in your `known_hosts` file and the key is loaded in `ssh-agent`.
-
-Background auto-updates run at startup without credential helpers, since interactive prompts would block Claude Code from starting. To enable auto-updates for private marketplaces, set the appropriate authentication token in your environment:
-
-| Provider  | Environment variables        | Notes                                     |
-| :-------- | :--------------------------- | :---------------------------------------- |
-| GitHub    | `GITHUB_TOKEN` or `GH_TOKEN` | Personal access token or GitHub App token |
-| GitLab    | `GITLAB_TOKEN` or `GL_TOKEN` | Personal access token or project token    |
-| Bitbucket | `BITBUCKET_TOKEN`            | App password or repository access token   |
-
-Set the token in your shell configuration (for example, `.bashrc`, `.zshrc`) or pass it when running Claude Code:
-
-```bash  theme={null}
-export GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxx
-```
-
-### Pre-populate plugins for containers
-
-For container images and CI environments, you can pre-populate a plugins directory at build time so Claude Code starts with marketplaces and plugins already available, without cloning anything at runtime. Set the `CLAUDE_CODE_PLUGIN_SEED_DIR` environment variable to point at this directory.
-
-The seed directory mirrors the structure of `~/.claude/plugins`:
-
-```
-$CLAUDE_CODE_PLUGIN_SEED_DIR/
-  known_marketplaces.json
-  marketplaces/<name>/...
-  cache/<marketplace>/<plugin>/<version>/...
-```
-
-To build a seed directory, run Claude Code once during image build, install the plugins you need, then copy the resulting `~/.claude/plugins` directory into your image and point `CLAUDE_CODE_PLUGIN_SEED_DIR` at it. To skip the copy step, set `CLAUDE_CODE_PLUGIN_CACHE_DIR` to your target seed path during the build so plugins install directly there:
-
-```bash  theme={null}
-CLAUDE_CODE_PLUGIN_CACHE_DIR=/opt/claude-seed claude plugin marketplace add your-org/plugins
-CLAUDE_CODE_PLUGIN_CACHE_DIR=/opt/claude-seed claude plugin install my-tool@your-plugins
-```
-
-Then set `CLAUDE_CODE_PLUGIN_SEED_DIR=/opt/claude-seed` in your container's runtime environment so Claude Code reads from the seed on startup.
-
-The seed directory is read-only and never written to; auto-updates are disabled for seed marketplaces. Marketplaces declared in the seed take precedence over matching entries in the user's configuration on each startup, and running `/plugin marketplace remove` or `/plugin marketplace update` against a seed-managed marketplace fails with guidance to ask your administrator to update the seed image.
-
-### Managed marketplace restrictions
-
-For organizations requiring strict control over plugin sources, administrators can restrict which marketplaces users are allowed to add using the [`strictKnownMarketplaces`](/en/settings#strictknownmarketplaces) setting in `managed-settings.json`.
-
-| Value               | Behavior                                                         |
-| ------------------- | ---------------------------------------------------------------- |
-| Undefined (default) | No restrictions. Users can add any marketplace                   |
-| Empty array `[]`    | Complete lockdown. Users cannot add any new marketplaces         |
-| List of sources     | Users can only add marketplaces that match the allowlist exactly |
-
-Disable all marketplace additions:
-
-```json  theme={null}
-{
-  "strictKnownMarketplaces": []
-}
-```
-
-Allow specific marketplaces only, or use regex pattern matching on the host or path:
-
-```json  theme={null}
-{
-  "strictKnownMarketplaces": [
-    {
-      "source": "github",
-      "repo": "acme-corp/approved-plugins"
-    },
-    {
-      "source": "url",
-      "url": "https://plugins.example.com/marketplace.json"
-    },
-    {
-      "source": "hostPattern",
-      "hostPattern": "^github\\.example\\.com$"
-    },
-    {
-      "source": "pathPattern",
-      "pathPattern": "^/opt/approved/"
-    }
-  ]
-}
-```
-
-The allowlist uses exact matching for most source types (no URL normalization), while `hostPattern` and `pathPattern` match against a regex. Restrictions are checked before any network or filesystem operation, on marketplace add and on plugin install, update, refresh, and auto-update. The same enforcement applies to `blockedMarketplaces`. Because these settings live in managed settings, individual users and project configurations cannot override them.
-
-***
-
-## Create your own marketplace
-
-Build and distribute custom plugin collections for your team or community.
-
-### Prerequisites for marketplace creation
-
-* Git repository (GitHub, GitLab, or other git hosting)
-* Understanding of JSON file format
-* One or more plugins to distribute
-
-### Create the marketplace file
-
-Create `.claude-plugin/marketplace.json` in your repository root:
-
-```json  theme={null}
-{
-  "name": "company-tools",
+  "name": "my-marketplace",
+  "description": "Plugins for my team",
   "owner": {
-    "name": "DevTools Team",
-    "email": "devtools@example.com"
+    "name": "Your Name"
   },
   "plugins": [
     {
-      "name": "code-formatter",
-      "source": "./plugins/formatter",
-      "description": "Automatic code formatting on save",
-      "version": "2.1.0",
-      "author": {
-        "name": "DevTools Team"
-      }
-    },
-    {
-      "name": "deployment-tools",
-      "source": {
-        "source": "github",
-        "repo": "company/deploy-plugin"
-      },
-      "description": "Deployment automation tools"
+      "name": "my-first-plugin",
+      "source": "./plugins/my-first-plugin",
+      "description": "A greeting plugin to learn the basics"
     }
   ]
 }
 ```
 
-### Marketplace schema
+**3. Validate the marketplace**
 
-#### Required fields
+Run `claude plugin validate` on the marketplace directory to check the JSON syntax, the required fields, and each plugin entry in its `.claude-plugin/marketplace.json`.
 
-| Field     | Type   | Description                                                  |
-| :-------- | :----- | :---------------------------------------------------------- |
-| `name`    | string | Marketplace identifier (kebab-case, no spaces)              |
-| `owner`   | object | Marketplace maintainer information (see Owner fields below) |
-| `plugins` | array  | List of available plugins                                   |
-
-<Note>
-  **Reserved names**: The following marketplace names are reserved for official Anthropic use and cannot be used by third-party marketplaces: `claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`, `claude-plugins-community`, `claude-community`, `anthropic-marketplace`, `anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `knowledge-work-plugins`, `life-sciences`, `claude-for-legal`, `claude-for-financial-services`, `financial-services-plugins`. Names that impersonate official marketplaces, such as `official-claude-plugins` or `anthropic-tools-v2`, are also blocked.
-</Note>
-
-#### Owner fields
-
-| Field   | Type   | Required | Description                      |
-| :------ | :----- | :------- | :------------------------------- |
-| `name`  | string | Yes      | Name of the maintainer or team   |
-| `email` | string | No       | Contact email for the maintainer |
-
-#### Optional fields
-
-| Field                                 | Type   | Description                                                                                                                                                              |
-| :------------------------------------ | :----- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$schema`                             | string | JSON Schema URL for editor autocomplete and validation. Claude Code ignores this field at load time.                                                                    |
-| `description`                         | string | Brief marketplace description                                                                                                                                           |
-| `version`                             | string | Marketplace manifest version                                                                                                                                            |
-| `metadata.pluginRoot`                 | string | Base path for relative plugin sources                                                                                                                                  |
-| `allowCrossMarketplaceDependenciesOn` | array  | Other marketplaces that plugins in this marketplace may depend on. Dependencies from a marketplace not listed here are blocked at install. See [Plugin dependencies](/en/plugin-dependencies). |
-
-`description` and `version` are also accepted under `metadata` for backward compatibility.
-
-### Plugin entries
-
-<Note>
-  Plugin entries are based on the *plugin manifest schema* (with all fields made optional) plus marketplace-specific fields (`source`, `category`, `tags`, `strict`), with `name` being required.
-</Note>
-
-**Required fields:**
-
-| Field    | Type           | Description                               |
-| :------- | :------------- | :---------------------------------------- |
-| `name`   | string         | Plugin identifier (kebab-case, no spaces) |
-| `source` | string\|object | Where to fetch the plugin from            |
-
-#### Optional plugin fields
-
-**Standard metadata fields:**
-
-| Field            | Type    | Description                                                                                                                                                                                                            |
-| :--------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `displayName`    | string  | Human-readable name shown in UI surfaces. Falls back to `name` when omitted. May contain spaces and any casing. Not used for namespacing or lookup. Requires Claude Code v2.1.143 or later.                            |
-| `description`    | string  | Brief plugin description                                                                                                                                                                                              |
-| `version`        | string  | Plugin version                                                                                                                                                                                                       |
-| `author`         | object  | Plugin author information                                                                                                                                                                                            |
-| `homepage`       | string  | Plugin homepage or documentation URL                                                                                                                                                                                 |
-| `repository`     | string  | Source code repository URL                                                                                                                                                                                           |
-| `license`        | string  | SPDX license identifier (e.g., MIT, Apache-2.0)                                                                                                                                                                       |
-| `keywords`       | array   | Tags for plugin discovery and categorization                                                                                                                                                                         |
-| `category`       | string  | Plugin category for organization                                                                                                                                                                                     |
-| `tags`           | array   | Tags for searchability                                                                                                                                                                                               |
-| `strict`         | boolean | Controls whether plugin.json is the authority for component definitions (default: true) <sup>1</sup>                                                                                                                  |
-| `defaultEnabled` | boolean | Whether the plugin is enabled after install (default: true). Set to `false` to install the plugin disabled until the user opts in. Takes precedence over the same field in the plugin's `plugin.json`. Requires Claude Code v2.1.154 or later. |
-
-**Component configuration fields:**
-
-| Field        | Type           | Description                                                    |
-| :----------- | :------------- | :------------------------------------------------------------- |
-| `skills`     | string\|array  | Custom paths to skill directories containing `<name>/SKILL.md` |
-| `commands`   | string\|array  | Custom paths to flat `.md` skill files or directories          |
-| `agents`     | string\|array  | Custom paths to agent files                                    |
-| `hooks`      | string\|object | Custom hooks configuration or path to hooks file               |
-| `mcpServers` | string\|object | MCP server configurations or path to MCP config                |
-| `lspServers` | string\|object | LSP server configurations or path to LSP config                |
-
-*<sup>1 - When `strict: true` (default), `plugin.json` is the authority for components and the marketplace entry supplements it (both sources are merged). When `strict: false`, the marketplace entry is the entire definition; if the plugin also has a `plugin.json` that declares components, that's a conflict and the plugin fails to load.</sup>*
-
-### Plugin sources
-
-Plugin sources tell Claude Code where to fetch each individual plugin listed in your marketplace. These are set in the `source` field of each plugin entry in `marketplace.json`.
-
-| Source        | Type                            | Fields                             | Notes                                                                                                                                              |
-| ------------- | ------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Relative path | `string` (e.g. `"./my-plugin"`) | none                               | Local directory within the marketplace repo. Must start with `./`. Resolved relative to the marketplace root, not the `.claude-plugin/` directory |
-| `github`      | object                          | `repo`, `ref?`, `sha?`             |                                                                                                                                                  |
-| `url`         | object                          | `url`, `ref?`, `sha?`              | Git URL source                                                                                                                                    |
-| `git-subdir`  | object                          | `url`, `path`, `ref?`, `sha?`      | Subdirectory within a git repo. Clones sparsely to minimize bandwidth for monorepos                                                               |
-| `npm`         | object                          | `package`, `version?`, `registry?` | Installed via `npm install`                                                                                                                       |
-
-The git-based source types are `github`, `url`, and `git-subdir`. When both `ref` and `sha` are set on any of them, the `sha` is the effective pin.
-
-#### Relative paths
-
-For plugins in the same repository, use a path starting with `./`:
-
-```json  theme={null}
-{
-  "name": "my-plugin",
-  "source": "./plugins/my-plugin"
-}
+```bash theme={null}
+claude plugin validate ./my-marketplace
 ```
 
-Paths resolve relative to the marketplace root (the directory containing `.claude-plugin/`). Do not use `../` to reference paths outside the marketplace root.
+For the file as written in step 2, the last line of the output reads `✔ Validation passed`.
 
-#### GitHub repositories
+**4. Add the marketplace and install the plugin**
 
-```json  theme={null}
-{
-  "name": "github-plugin",
-  "source": {
-    "source": "github",
-    "repo": "owner/plugin-repo"
-  }
-}
+Register the directory as a marketplace.
+
+```bash theme={null}
+claude plugin marketplace add ./my-marketplace
 ```
 
-You can pin to a specific branch, tag, or commit:
+In a terminal, the command prints `✔ Added marketplace: my-marketplace (declared in user settings)`, which means the marketplace is recorded in your user settings file.
 
-```json  theme={null}
-{
-  "name": "github-plugin",
-  "source": {
-    "source": "github",
-    "repo": "owner/plugin-repo",
-    "ref": "v2.0.0",
-    "sha": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
-  }
-}
+Install the plugin. The install id is the entry's `name`, an `@`, and the marketplace `name`.
+
+```bash theme={null}
+claude plugin install my-first-plugin@my-marketplace
 ```
 
-| Field  | Type   | Description                                                           |
-| :----- | :----- | :------------------------------------------------------------------- |
-| `repo` | string | Required. GitHub repository in `owner/repo` format                    |
-| `ref`  | string | Optional. Git branch or tag (defaults to repository default branch)   |
-| `sha`  | string | Optional. Full 40-character git commit SHA to pin to an exact version |
+In a terminal, the command prints `✔ Installed plugin: my-first-plugin@my-marketplace (scope: user)`.
 
-#### Git repositories
+To add the marketplace and install the plugin from a session, see [Install and manage plugins](https://code.claude.com/docs/en/plugins/install.md).
 
-```json  theme={null}
-{
-  "name": "git-plugin",
-  "source": {
-    "source": "url",
-    "url": "https://gitlab.com/team/plugin.git"
-  }
-}
+**5. Confirm the plugin loaded**
+
+List installed plugins.
+
+```bash theme={null}
+claude plugin list
 ```
 
-You can pin to a specific branch, tag, or commit:
+The output lists `my-first-plugin@my-marketplace` with `Status: ✔ enabled`.
 
-```json  theme={null}
-{
-  "name": "git-plugin",
-  "source": {
-    "source": "url",
-    "url": "https://gitlab.com/team/plugin.git",
-    "ref": "main",
-    "sha": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
-  }
-}
+To see what the plugin loaded, show its details.
+
+```bash theme={null}
+claude plugin details my-first-plugin
 ```
 
-| Field | Type   | Description                                                           |
-| :---- | :----- | :------------------------------------------------------------------- |
-| `url` | string | Required. Full git repository URL (`https://` or `git@`)             |
-| `ref` | string | Optional. Git branch or tag (defaults to repository default branch)  |
-| `sha` | string | Optional. Full 40-character git commit SHA to pin to an exact version |
-
-#### Git subdirectories
-
-Use `git-subdir` to point to a plugin that lives inside a subdirectory of a git repository. Claude Code uses a sparse, partial clone to fetch only the subdirectory, minimizing bandwidth for large monorepos.
-
-```json  theme={null}
-{
-  "name": "monorepo-plugin",
-  "source": {
-    "source": "git-subdir",
-    "url": "https://github.com/org/monorepo.git",
-    "path": "tools/claude-plugin"
-  }
-}
-```
-
-| Field  | Type   | Description                                                                                              |
-| :----- | :----- | :------------------------------------------------------------------------------------------------------ |
-| `url`  | string | Required. Git repository URL, GitHub `owner/repo` shorthand, or SSH URL                                  |
-| `path` | string | Required. Subdirectory path within the repo containing the plugin (for example, `"tools/claude-plugin"`) |
-| `ref`  | string | Optional. Git branch or tag (defaults to repository default branch)                                      |
-| `sha`  | string | Optional. Full 40-character git commit SHA to pin to an exact version                                    |
-
-#### npm packages
-
-Plugins distributed as npm packages are installed using `npm install`. This works with any package on the public npm registry or a private registry your team hosts.
-
-```json  theme={null}
-{
-  "name": "my-npm-plugin",
-  "source": {
-    "source": "npm",
-    "package": "@acme/claude-plugin"
-  }
-}
-```
-
-| Field      | Type   | Description                                                                                  |
-| :--------- | :----- | :------------------------------------------------------------------------------------------ |
-| `package`  | string | Required. Package name or scoped package (for example, `@org/plugin`)                        |
-| `version`  | string | Optional. Version or version range (for example, `2.1.0`, `^2.0.0`, `~1.5.0`)                |
-| `registry` | string | Optional. Custom npm registry URL. Defaults to the system npm registry (typically npmjs.org) |
-
-#### Advanced plugin entries
-
-Plugin entries can override default component locations and provide additional metadata. Note that `${CLAUDE_PLUGIN_ROOT}` is an environment variable that resolves to the plugin's installation directory (for details see [Environment variables](/en/plugins-reference#environment-variables)):
-
-```json  theme={null}
-{
-  "name": "enterprise-tools",
-  "source": {
-    "source": "github",
-    "repo": "company/enterprise-plugin"
-  },
-  "description": "Enterprise workflow automation tools",
-  "version": "2.1.0",
-  "author": {
-    "name": "Enterprise Team",
-    "email": "enterprise@example.com"
-  },
-  "homepage": "https://docs.example.com/plugins/enterprise-tools",
-  "repository": "https://github.com/company/enterprise-plugin",
-  "license": "MIT",
-  "keywords": ["enterprise", "workflow", "automation"],
-  "category": "productivity",
-  "commands": [
-    "./commands/core/",
-    "./commands/enterprise/",
-    "./commands/experimental/preview.md"
-  ],
-  "agents": [
-    "./agents/security-reviewer.md",
-    "./agents/compliance-checker.md"
-  ],
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit",
-        "hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/scripts/validate.sh"}]
-      }
-    ]
-  },
-  "mcpServers": {
-    "enterprise-db": {
-      "command": "${CLAUDE_PLUGIN_ROOT}/servers/db-server",
-      "args": ["--config", "${CLAUDE_PLUGIN_ROOT}/config.json"]
-    }
-  },
-  "strict": false
-}
-```
-
-<Note>
-  **Schema relationship**: Plugin entries use the plugin manifest schema with all fields made optional, plus marketplace-specific fields (`source`, `strict`, `category`, `tags`). This means any field valid in a `plugin.json` file can also be used in a marketplace entry. When `strict: false`, the marketplace entry is the entire plugin definition; if the plugin's `plugin.json` also declares components, that is a conflict and the plugin fails to load. When `strict: true` (default), `plugin.json` is the authority and marketplace fields supplement it (both are merged).
-</Note>
+The `Component inventory` section reads `Skills (1)  hello`.
 
-#### Strict mode
+To run the skill, start a session and enter `/my-first-plugin:hello`. Claude greets you. The command has the plugin's name as a prefix, as every plugin skill's name does.
 
-The `strict` field controls whether `plugin.json` is the authority for component definitions (skills, agents, hooks, MCP servers, output styles).
+## Add plugin entries
 
-| Value            | Behavior                                                                                                                                                         |
-| :--------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `true` (default) | `plugin.json` is the authority. The marketplace entry can supplement it with additional components, and both sources are merged.                                 |
-| `false`          | The marketplace entry is the entire definition. If the plugin also has a `plugin.json` that declares components, that's a conflict and the plugin fails to load. |
+Every plugin you distribute is one object in the `plugins` array of `marketplace.json`. To add a second plugin, add a second object. These fields cover most entries:
 
-***
+* `name`: the identifier people type before `@` when they install. [Plugin entries](https://code.claude.com/docs/en/plugins/marketplace-reference.md#plugin-entries) gives the characters a name can use.
+* `source`: where Claude Code fetches the plugin from. Write a relative path string for a plugin inside the marketplace directory, as in [the walkthrough](#create-a-marketplace), or a source object for a plugin outside it. See [Choose a plugin source](#choose-a-plugin-source).
+* `description`: the line people see next to the plugin when they browse your marketplace in `/plugin`.
 
-## Host and distribute marketplaces
+For the full field list, see [Plugin entries](https://code.claude.com/docs/en/plugins/marketplace-reference.md#plugin-entries), which also covers the [`plugin.json`](https://code.claude.com/docs/en/plugins/manifest-reference) fields an entry can set and when they apply.
 
-Choose the best hosting strategy for your plugin distribution needs.
+## Rules for plugin entries
 
-### Host on GitHub (recommended)
+Most failed installs from a new marketplace come from a relative path written from the wrong directory, or from an entry name that differs from the `name` in the plugin's `plugin.json`.
 
-GitHub provides the easiest distribution method:
+### Write relative paths from the marketplace root
 
-1. **Create a repository**: Set up a new repository for your marketplace
-2. **Add marketplace file**: Create `.claude-plugin/marketplace.json` with your plugin definitions
-3. **Share with teams**: Team members add with `/plugin marketplace add owner/repo`
+The marketplace root is the directory that contains `.claude-plugin/`. In [the walkthrough](#create-a-marketplace), that's `my-marketplace/`, so the entry's `source` is `"./plugins/my-first-plugin"`. The path doesn't start inside `.claude-plugin/`, so don't use `..` to leave it.
 
-**Benefits**: Built-in version control, issue tracking, and team collaboration features.
+A path with `..` and a path to a missing directory fail at different commands:
 
-### Host on other git services
+* **A path with `..`**: `claude plugin validate` reports the entry as invalid. The message begins `Path contains "..": ./../plugins/my-first-plugin`.
+* **A path to a directory that doesn't exist**: `claude plugin validate` passes. `claude plugin install` fails with `Source path does not exist: <path>`, and `<path>` is the absolute location Claude Code checked.
 
-Any git hosting service works for marketplace distribution, using a URL to an arbitrary git repository.
+### Keep the entry name and the manifest name the same
 
-For example, using GitLab:
+A marketplace plugin has an entry `name` in `marketplace.json` and a `name` in its own `plugin.json`, called the manifest name. Each name appears in different places:
 
-```shell  theme={null}
-/plugin marketplace add https://gitlab.com/company/plugins.git
-```
+* **Entry name**: the install id, `<entry-name>@<marketplace>`. It's what people type to install, what `claude plugin list` shows, and the key Claude Code writes under [`enabledPlugins`](https://code.claude.com/docs/en/settings-reference#enabledplugins) in their settings file.
+* **Manifest name**: the prefix on the plugin's skills, and the name `claude plugin details` takes.
 
-### Use local marketplaces for development
+When the two names differ and someone installs by the manifest name, Claude Code reports `Plugin "<manifest-name>" not found in marketplace "<marketplace>"`. Keep the two names the same. For more on how Claude Code uses the two names, see [Plugin loading reference](https://code.claude.com/docs/en/plugins/loading.md#find-where-a-plugin-came-from).
 
-Test your marketplace locally before distribution:
+### Keep unused submodules out of the clone
 
-```shell Add local marketplace for testing theme={null}
-/plugin marketplace add ./my-local-marketplace
-```
+When someone adds your marketplace, Claude Code clones the repository and fetches only the git submodules that hold plugin files. Requires Claude Code v2.1.295 or later.
 
-```shell Test plugin installation theme={null}
-/plugin install test-plugin@my-local-marketplace
-```
+You decide which submodules Claude Code fetches by where you put each plugin:
 
-## Manage marketplace operations
+* **A plugin in a subdirectory**: Claude Code fetches the submodules inside the plugin's directory and a submodule that contains it. Put a submodule your plugin needs inside the plugin's directory, and keep one it doesn't need outside
+* **A plugin at the marketplace root**: Claude Code fetches every submodule in the repository as soon as one of the plugin's files refers to a path inside any of them. If your repository has a large submodule that only your build uses, move the plugin into a subdirectory
 
-### List known marketplaces
+If a plugin at the root runs a file from a submodule, write the file's path out in the plugin's hook or server configuration, such as `${CLAUDE_PLUGIN_ROOT}/vendor/tool/run.sh`. Claude Code reads those paths to find out whether the plugin needs the submodules. It can't see a path that a script builds while it runs.
 
-```shell List all configured marketplaces theme={null}
-/plugin marketplace list
-```
+For the full rule, see [Git submodules in the marketplace repository](https://code.claude.com/docs/en/plugins/marketplace-reference.md#git-submodules-in-the-marketplace-repository).
 
-Shows all configured marketplaces with their sources and status.
+## Choose a plugin source
 
-### Update marketplace metadata
+Each plugin entry in `marketplace.json` has a `source` that tells Claude Code where to fetch that one plugin. Pick the source by where the plugin's files are stored. The table lists the sources most marketplace owners use.
 
-```shell Refresh marketplace metadata theme={null}
-/plugin marketplace update marketplace-name
-```
+| Source | Use it when | Minimal `source` value |
+| :- | :- | :- |
+| Relative path | The plugin's files are inside the marketplace directory itself | `"./plugins/my-first-plugin"` |
+| `github` | The plugin is a GitHub repository of its own | `{ "source": "github", "repo": "your-org/my-first-plugin" }` |
+| `git-subdir` | The plugin is a subdirectory of some other repository, such as a monorepo | `{ "source": "git-subdir", "url": "your-org/monorepo", "path": "tools/my-first-plugin" }` |
 
-Refreshes plugin listings and metadata from the marketplace source.
+In a `git-subdir` source, `url` takes a git URL or an `owner/repo` GitHub shorthand.
 
-### Remove a marketplace
+A plugin can also come from one of these source types:
 
-```shell Remove a marketplace theme={null}
-/plugin marketplace remove marketplace-name
-```
+* `url`: a git repository by URL, on any host
+* `archive`: a zip file downloaded over HTTPS
+* `npm`: an npm package
+* `command`: a directory produced by running a command on the machine where the plugin is installed
 
-Removes the marketplace from your configuration.
+For the fields of every source type, and for pinning a git-based source to a `ref` or `sha`, see [Plugin sources](https://code.claude.com/docs/en/plugins/marketplace-reference.md#plugin-sources).
 
-<Warning>
-  Removing a marketplace from its last remaining scope also uninstalls any plugins you installed from it. To refresh a marketplace without losing installed plugins, use `claude plugin marketplace update` instead.
-</Warning>
+## Validate and test
 
-***
+As you add plugins, run `claude plugin validate ./my-marketplace` in your shell after every edit, and install from the marketplace on your own machine before you share it. Validation and installation catch different problems.
 
-## Manage marketplaces from the CLI
+### Problems that validation reports
 
-Claude Code provides non-interactive `claude plugin marketplace` subcommands for scripting and automation. These are equivalent to the `/plugin marketplace` commands available inside an interactive session.
+`claude plugin validate` reads only files inside the marketplace directory. It reports:
 
-### Plugin marketplace add
+* JSON syntax errors, as `json: Invalid JSON syntax: <reason>`
+* Missing required fields, such as `owner: Invalid input`
+* A marketplace or plugin name that breaks the naming rules in the [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md#top-level-fields)
+* A relative `source` that contains `..`
+* Unknown fields at the top level or in a plugin entry, as warnings
+* Problems in the `plugin.json` of each relative-path plugin, as `plugins[N] plugin.json → <field>: <message>`
 
-```bash  theme={null}
-claude plugin marketplace add <source> [options]
-```
+To look up a message, see [Validation messages](https://code.claude.com/docs/en/plugins/marketplace-reference.md#validation-messages). For flags and exit codes, see [`plugin validate`](https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate).
 
-`<source>` is a GitHub `owner/repo` shorthand, git URL, remote URL to a `marketplace.json` file, or local directory path. To pin to a branch or tag, append `@ref` to the GitHub shorthand or `#ref` to a git URL.
+### Problems that surface when you add or install
 
-| Option                | Description                                                                                                                                         | Default |
-| :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :------ |
-| `--scope <scope>`     | Where to declare the marketplace: `user`, `project`, or `local`. See [Plugin installation scopes](/en/plugins-reference#plugin-installation-scopes) | `user`  |
-| `--sparse <paths...>` | Limit checkout to specific directories via git sparse-checkout. Useful for monorepos                                                                |         |
+Problems that `claude plugin validate` doesn't report appear when you add the marketplace or install from it:
 
-### Plugin marketplace list
+* **When you add the marketplace**: the exact [official marketplace names](https://code.claude.com/docs/en/plugins/marketplace-reference.md#reserved-names), such as `claude-plugins-official`, pass validation. When you add a marketplace with one of those names, Claude Code refuses it with a message that starts `The name '<name>' is reserved for official Anthropic marketplaces`.
+* **When you install a plugin**:
+  * Claude Code first fetches a `github`, `git-subdir`, or other remote source when you install the plugin, so a wrong `repo` or `path` appears then.
+  * A relative `source` whose directory doesn't exist also fails at install, with `Source path does not exist: <path>`.
 
-```bash  theme={null}
-claude plugin marketplace list [options]
-```
+### Test an edit to a plugin
 
-| Option   | Description    |
-| :------- | :------------- |
-| `--json` | Output as JSON |
+In [the walkthrough](#create-a-marketplace), you added `my-marketplace` from a local directory with a relative-path `source`. With that setup, Claude Code reads the plugin's files directly from `my-marketplace/plugins/`. Your edits take effect at the next session start or when you run `/reload-plugins` in a session, with no change to the plugin's `version`.
 
-With `--json`, each entry includes `name`, `source`, and source-specific fields: `repo` for GitHub sources, `url` for git and URL sources, and `path` for local sources. GitHub and git sources also include a `ref` field when the marketplace was added with a pinned branch or tag.
+People who install from your hosted marketplace get a copy in the plugin cache instead. For how they receive a new version, see [Keep users up to date](https://code.claude.com/docs/en/plugins/host-marketplace.md#keep-users-up-to-date).
 
-### Plugin marketplace remove
+### Remove the marketplace to start over
 
-Remove a configured marketplace. The alias `rm` is also accepted.
+To remove everything and start over, run `claude plugin marketplace remove my-marketplace` in your shell. The command removes the marketplace and uninstalls its plugins.
 
-```bash  theme={null}
-claude plugin marketplace remove <name> [options]
-```
+## Host your marketplace
 
-| Option            | Description                                                                                                                                                                                                                  | Default      |
-| :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- |
-| `--scope <scope>` | Restrict removal to a single settings scope: `user`, `project`, or `local`. See [Plugin installation scopes](/en/plugins-reference#plugin-installation-scopes). When omitted, the declaration is removed from every editable scope | (all scopes) |
+Once you can install a plugin from the marketplace on your own machine, as in [Create a marketplace](#create-a-marketplace), push the marketplace directory to a git host. Before you push, give the marketplace a top-level `name` that other authors are unlikely to pick, because a user [can't have two marketplaces with the same name](https://code.claude.com/docs/en/plugins/marketplace-reference.md#marketplace-file).
 
-### Plugin marketplace update
+Your teammates then run `claude plugin marketplace add <owner>/<repo>` in their shell for a GitHub repository, or the same command with the repository URL. They then install a plugin by name as in [the walkthrough](#create-a-marketplace).
 
-```bash  theme={null}
-claude plugin marketplace update [name]
-```
-
-Refreshes marketplaces from their sources to retrieve new plugins and version changes. Updates all marketplaces if `name` is omitted.
-
-***
-
-## Version resolution and release channels
-
-Plugin versions determine cache paths and update detection: if the resolved version matches what a user already has, `/plugin update` and auto-update skip the plugin.
-
-Claude Code resolves a plugin's version from the first of these that is set:
-
-1. `version` in the plugin's `plugin.json`
-2. `version` in the plugin's marketplace entry
-3. The git commit SHA of the plugin's source
-
-For the git-based source types `github`, `url`, `git-subdir`, and relative paths inside a git-hosted marketplace, you can omit `version` entirely and every new commit is treated as a new version. This is the simplest setup for internal or actively-developed plugins.
-
-<Warning>
-  Setting `version` pins the plugin. If `plugin.json` declares `"version": "1.0.0"`, pushing new commits without changing that string does nothing for existing users, because Claude Code sees the same version and keeps the cached copy. Bump the field on every release, or omit it to use the commit SHA.
-
-  Avoid setting `version` in both `plugin.json` and the marketplace entry. The `plugin.json` value always wins silently, so a stale manifest version can mask a version you set in `marketplace.json`.
-</Warning>
-
-### Set up release channels
-
-To support "stable" and "latest" release channels for your plugins, you can set up two marketplaces that point to different refs or SHAs of the same repo, then assign the two marketplaces to different user groups through [managed settings](/en/settings#settings-files).
-
-```json  theme={null}
-{
-  "name": "stable-tools",
-  "plugins": [
-    {
-      "name": "code-formatter",
-      "source": {
-        "source": "github",
-        "repo": "acme-corp/code-formatter",
-        "ref": "stable"
-      }
-    }
-  ]
-}
-```
-
-Each channel must resolve to a different version. If you use explicit versions, `plugin.json` must declare a different `version` at each pinned ref. If you omit `version`, the distinct commit SHAs already distinguish the channels.
-
-### Pin dependency versions
-
-A plugin can constrain its dependencies to a semver range so that updates to a dependency do not break the dependent plugin. See [Constrain plugin dependency versions](/en/plugin-dependencies) for the `{plugin-name}--v{version}` git-tag convention and range syntax.
-
-***
-
-## Troubleshooting marketplaces
-
-### Common marketplace issues
-
-#### Marketplace not loading
-
-**Symptoms**: Can't add marketplace or see plugins from it
-
-**Solutions**:
-
-* Verify the marketplace URL is accessible
-* Check that `.claude-plugin/marketplace.json` exists at the specified path
-* Ensure JSON syntax is valid using `claude plugin validate` or `/plugin validate`
-* For private repositories, confirm you have access permissions
-
-#### Plugin installation failures
-
-**Symptoms**: Marketplace appears but plugin installation fails
-
-**Solutions**:
-
-* Verify plugin source URLs are accessible
-* Check that plugin directories contain required files
-* For GitHub sources, ensure repositories are public or you have access
-* Test plugin sources manually by cloning/downloading
-* If the source pins both `ref` and `sha`, a deleted upstream branch or tag does not block installation. If the install still fails, confirm the pinned commit still exists in the repository
-
-#### Private repository authentication fails
-
-**Symptoms**: Authentication errors when installing plugins from private repositories
-
-**Solutions**:
-
-For manual installation and updates:
-
-* Verify you're authenticated with your git provider (for example, run `gh auth status` for GitHub)
-* Check that your credential helper is configured correctly: `git config --global credential.helper`
-* Try cloning the repository manually to verify your credentials work
-
-For background auto-updates:
-
-* Set the appropriate token in your environment: `echo $GITHUB_TOKEN`
-* Check that the token has the required permissions (read access to the repository)
-* For GitHub, ensure the token has the `repo` scope for private repositories
-* For GitLab, ensure the token has at least `read_repository` scope
-* Verify the token hasn't expired
-
-#### Marketplace updates fail in offline environments
-
-**Symptoms**: Marketplace `git pull` fails and Claude Code wipes the existing cache, causing plugins to become unavailable.
-
-**Cause**: By default, when a `git pull` fails, Claude Code removes the stale clone and attempts to re-clone. In offline or airgapped environments, re-cloning fails the same way, leaving the marketplace directory empty.
-
-**Solution**: Set `CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE=1` to keep the existing cache when the pull fails instead of wiping it:
-
-```bash
-export CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE=1
-```
-
-With this variable set, Claude Code retains the stale marketplace clone on `git pull` failure and continues using the last-known-good state. For fully offline deployments where the repository will never be reachable, use [`CLAUDE_CODE_PLUGIN_SEED_DIR`](#pre-populate-plugins-for-containers) to pre-populate the plugins directory at build time instead.
-
-#### Git operations time out
-
-**Symptoms**: Plugin installation or marketplace updates fail with a timeout error like "Git clone timed out after 120s" or "Git pull timed out after 120s".
-
-**Cause**: Claude Code uses a 120-second timeout for all git operations, including cloning plugin repositories and pulling marketplace updates. Large repositories or slow network connections may exceed this limit.
-
-**Solution**: Increase the timeout using the `CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` environment variable. The value is in milliseconds:
-
-```bash
-export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=300000  # 5 minutes
-```
-
-#### Plugins with relative paths fail in URL-based marketplaces
-
-**Symptoms**: Added a marketplace via URL (such as `https://example.com/marketplace.json`), but plugins with relative path sources like `"./plugins/my-plugin"` fail to install with "path not found" errors.
-
-**Cause**: URL-based marketplaces only download the `marketplace.json` file itself. They do not download plugin files from the server. Relative paths in the marketplace entry reference files on the remote server that were not downloaded.
-
-**Solutions**:
-
-* **Use external sources**: Change plugin entries to use GitHub, npm, or git URL sources instead of relative paths:
-  ```json
-  { "name": "my-plugin", "source": { "source": "github", "repo": "owner/repo" } }
-  ```
-* **Use a Git-based marketplace**: Host your marketplace in a Git repository and add it with the git URL. Git-based marketplaces clone the entire repository, making relative paths work correctly.
-
-#### Files not found after installation
-
-**Symptoms**: Plugin installs but references to files fail, especially files outside the plugin directory
-
-**Cause**: Plugins are copied to a cache directory rather than used in-place. Paths that reference files outside the plugin's directory (such as `../shared-utils`) won't work because those files aren't copied.
-
-**Solutions**: See [Plugin caching and file resolution](/en/plugins-reference#plugin-caching-and-file-resolution) for workarounds including symlinks and directory restructuring.
-
-### Validation and testing
-
-Test your marketplace before sharing:
-
-```bash Validate marketplace JSON syntax theme={null}
-claude plugin validate .
-```
-
-Or from within Claude Code:
-
-```shell  theme={null}
-/plugin validate .
-```
-
-```shell Add marketplace for testing theme={null}
-/plugin marketplace add ./path/to/marketplace
-```
-
-```shell Install test plugin theme={null}
-/plugin install test-plugin@marketplace-name
-```
-
-For complete plugin testing workflows, see [Test your plugins locally](/en/plugins#test-your-plugins-locally). For technical troubleshooting, see [Plugins reference](/en/plugins-reference).
-
-### Marketplace validation errors
-
-Run `claude plugin validate .` or `/plugin validate .` from your marketplace directory to check for issues. When pointed at a marketplace directory, the validator checks `marketplace.json` only: schema, duplicate plugin names, source path traversal, and version mismatches against each referenced `plugin.json`. To validate an individual plugin's `plugin.json` and its skill, agent, command, and hook files, run the command against the plugin directory itself, for example `claude plugin validate ./plugins/my-plugin`. Common errors:
-
-| Error                                             | Cause                                           | Solution                                                                                                                                    |
-| :------------------------------------------------ | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
-| `File not found: .claude-plugin/marketplace.json` | Missing manifest                                | Create `.claude-plugin/marketplace.json` with required fields                                                                               |
-| `Invalid JSON syntax: Unexpected token...`        | JSON syntax error in marketplace.json           | Check for missing commas, extra commas, or unquoted strings                                                                                 |
-| `Duplicate plugin name "x" found in marketplace`  | Two plugins share the same name                 | Give each plugin a unique `name` value                                                                                                      |
-| `plugins[0].source: Path contains ".."`           | Source path contains `..`                       | Use paths relative to the marketplace root without `..`. See [Relative paths](#relative-paths)                                              |
-| `YAML frontmatter failed to parse: ...`           | Invalid YAML in a skill, agent, or command file | Fix the YAML syntax in the frontmatter block. Reported only when validating a plugin directory                                              |
-| `Invalid JSON syntax: ...` (hooks.json)           | Malformed `hooks/hooks.json`                    | Fix JSON syntax. A malformed `hooks/hooks.json` prevents the entire plugin from loading. Reported only when validating a plugin directory   |
-
-**Warnings** (non-blocking):
-
-* `Marketplace has no plugins defined`: add at least one plugin to the `plugins` array
-* `No marketplace description provided`: add a top-level `description` to help users understand your marketplace
-* `Plugin name "x" is not kebab-case`: rename to lowercase letters, digits, and hyphens only (for example, `my-plugin`). Claude Code accepts other forms, but the Claude.ai marketplace sync rejects them.
-
-***
+For private-repository access, updates, versioning, and renaming or removing entries, see [Host and maintain a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace.md).
 
 ## Next steps
 
-### For marketplace users
-
-* **Discover community marketplaces**: Search GitHub for Claude Code plugin collections
-* **Contribute feedback**: Report issues and suggest improvements to marketplace maintainers
-* **Share useful marketplaces**: Help your team discover valuable plugin collections
-
-### For marketplace creators
-
-* **Build plugin collections**: Create themed marketplace around specific use cases
-* **Establish versioning**: Implement clear versioning and update policies
-* **Community engagement**: Gather feedback and maintain active marketplace communities
-* **Documentation**: Provide clear README files explaining your marketplace contents
-
-### For organizations
-
-* **Private marketplaces**: Set up internal marketplaces for proprietary tools
-* **Governance policies**: Establish guidelines for plugin approval and security review
-* **Training resources**: Help teams discover and adopt useful plugins effectively
-
-## See also
-
-* [Plugins](/en/plugins) - Installing and using plugins
-* [Plugins reference](/en/plugins-reference) - Complete technical specifications and schemas
-* [Plugin development](/en/plugins#develop-more-complex-plugins) - Creating your own plugins
-* [Settings](/en/settings#plugin-configuration) - Plugin configuration options
+* [Host and maintain a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace.md): pick a host, keep users up to date, and rename or remove plugins safely
+* [Marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md): `marketplace.json` fields and source types
+* [Manage plugins for your organization](https://code.claude.com/docs/en/plugins/org.md): require your marketplace and its plugins on every machine
+* [Suggest plugins by relevance](https://code.claude.com/docs/en/plugins/relevance.md): have Claude Code suggest a plugin from your marketplace when a session matches

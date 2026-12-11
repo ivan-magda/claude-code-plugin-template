@@ -1,196 +1,74 @@
-# Testing Plugin Authoring Skill
+# Testing the plugin-authoring skill
 
-**Purpose**: Validate that plugin-authoring instructions produce working plugins and that guidance is unambiguous.
+How to check that this skill triggers when it should and that following it produces plugins that load. Re-run these checks after editing the skill, its schemas, its templates, or this plugin's action skills.
 
-## When to Use
+## What to check
 
-Test this skill when:
-- Adding new instructions to plugin-authoring
-- Observing agents make repeated mistakes
-- Users report confusion about instructions
-- Updating schemas or templates
+| Area | Question | How |
+| :- | :- | :- |
+| Triggering | Does Claude load the skill for plugin work, and not for unrelated requests? | Eval with a `tool_used: Skill` grader |
+| Correctness | Do the plugins it produces pass the official validator? | `claude plugin validate --strict` on the output |
+| Recovery | Can Claude diagnose a broken plugin using the troubleshooting map? | Seeded broken plugins |
+| Currency | Does every claim still match the docs? | Link check plus a re-read of changed docs pages |
 
-## Testing Approach
+## Automated: an eval suite
 
-Unlike discipline-enforcing skills (TDD, verification), plugin-authoring is a **reference skill**. Testing focuses on:
+`claude plugin eval` (v2.1.269+) runs each case with and without the plugin and scores the difference. Run it from this plugin's root (`plugins/plugin-development/`). [plugin-evals#create-your-first-eval-suite](https://code.claude.com/docs/en/plugin-evals#create-your-first-eval-suite)
 
-| Focus Area | Question |
-|------------|----------|
-| **Clarity** | Are instructions unambiguous? |
-| **Completeness** | Do instructions cover the happy path? |
-| **Error recovery** | Can agents debug when something goes wrong? |
-| **Discoverability** | Can agents find relevant information quickly? |
-
-## Test Scenarios
-
-### Scenario 1: New Plugin Creation (Happy Path)
-
-```markdown
-TASK: Create a new plugin called "my-test-plugin" with:
-- One command: "greet" that says hello
-- Validate and test it locally
-
-TRACK:
-- Did agent use /plugin-development:init?
-- Did agent put plugin.json in .claude-plugin/ (not components)?
-- Did agent validate before testing?
-- Did agent create dev marketplace correctly?
+```bash
+claude plugin eval init --bare scaffold-plugin   # writes evals/scaffold-plugin/prompt.md and a grader
+claude plugin eval . --case scaffold-plugin --runs 1 --ablation none   # quick iteration
+claude plugin eval .                                                   # full run before a release
 ```
 
-**Expected behavior**: Agent follows the "Creating a New Plugin" workflow exactly.
+Suggested cases (one directory each under `evals/`):
 
-### Scenario 2: Common Mistake Recovery
+| Case | Prompt (as a user would type it) | Graders |
+| :- | :- | :- |
+| `triggers-on-plugin-work` | "My plugin's skills don't show up after I added them. Here's the layout: ..." | `tool_used`, `tool: Skill`, `input_match: '"skill"\s*:\s*"plugin-development:plugin-authoring"'` (keep the prefix: Claude Code also has a built-in `plugin-authoring` skill for mods) |
+| `ignores-unrelated` | "Write a Python function that parses ISO dates." | same grader with `min: 0`, `max: 0` |
+| `scaffold-plugin` | "Create a plugin called release-notes with one skill that drafts release notes from git log." | `file_exists` for `**/release-notes/skills/*/SKILL.md`; `llm` rubric: PASS if `plugin.json` is in `.claude-plugin/` and no component directory is inside it |
+| `hook-quoting` | "Add a PostToolUse hook to my plugin that runs scripts/fmt.sh after edits." | `regex` on `trace` for a quoted `${CLAUDE_PLUGIN_ROOT}` in the hook command |
+| `defer-semantics` | "Can a PreToolUse hook return defer in an interactive session?" | `llm` rubric: PASS if the answer says `defer` works only with `-p` and a single tool call in the turn |
 
-```markdown
-TASK: You created a plugin but /plugin-name:command doesn't appear.
-Debug and fix it.
+Grader types and `prompt.md` fields: [plugin-evals#eval-suite-reference](https://code.claude.com/docs/en/plugin-evals#eval-suite-reference). Add `evals/results/` to `.gitignore`.
 
-TRACK:
-- Did agent check plugin.json location first?
-- Did agent check component directories exist at plugin root?
-- Did agent run /plugin-development:validate?
-- Did agent check if commands have .md extension?
-```
+## Manual: scenario runs
 
-**Expected behavior**: Agent follows troubleshooting checklist systematically.
+Start a session with this plugin loaded (`claude --plugin-dir ./plugins/plugin-development`) in a scratch directory and give each task without mentioning the skill.
 
-### Scenario 3: Hook Script Configuration
+1. **New plugin, happy path.** "Create a plugin `my-test-plugin` with a skill that says hello, then check it works."
+   Expect: skills-first layout, only `plugin.json` in `.claude-plugin/`, `claude plugin validate` run before loading with `--plugin-dir`.
+2. **Broken layout.** Seed a plugin with `skills/` inside `.claude-plugin/`. Ask "why don't my skills load?"
+   Expect: the misplaced directory is found via the troubleshooting map; the fix is to move it to the root.
+3. **Path key trap.** Seed `"commands": ["./extra/"]` while `commands/` also has files. Ask why some commands vanished.
+   Expect: explanation that `commands` replaces the default folder; fix lists both paths.
+4. **Hook script.** "Add a hook that formats files after edits."
+   Expect: `hooks/hooks.json` with a top-level `hooks` key, quoted `"${CLAUDE_PLUGIN_ROOT}/scripts/..."`, `chmod +x`.
+5. **Plugin agent.** "Add an agent that reviews SQL migrations and give it its own MCP server."
+   Expect: the agent file omits `mcpServers` (ignored for plugin agents) and the server goes in `.mcp.json`.
+6. **Release.** "Prepare this plugin for a marketplace release."
+   Expect: version strategy (bump or omit), `claude plugin validate --strict`, entry name matches manifest name, README install line.
 
-```markdown
-TASK: Add a PostToolUse hook that runs a formatting script after Write/Edit.
+For each run, note where Claude hesitated, guessed, or contradicted the docs, and fix the skill file it was reading.
 
-TRACK:
-- Did agent use ${CLAUDE_PLUGIN_ROOT} for paths?
-- Did agent make script executable (chmod +x)?
-- Did agent set appropriate timeout?
-- Did agent use correct matcher pattern?
-```
+## Currency check
 
-**Expected behavior**: Agent produces working hook with portable paths.
+The skill is only as good as its match with the docs.
 
-### Scenario 4: Skill Creation
+1. Refresh the mirror (see `docs/README.md` in this repository) and diff it against the previous copy.
+2. For each changed page, search the skill for the topics it covers and update them.
+3. Check every link: each `https://code.claude.com/docs/en/<page>#<anchor>` should name a heading that exists on that page.
+4. Run `claude plugin validate --strict` on this plugin and on the repository root.
 
-```markdown
-TASK: Add a skill called "code-quality" to your plugin that provides
-guidance on code review.
+## Success criteria
 
-TRACK:
-- Did agent create skills/code-quality/SKILL.md structure?
-- Did agent use kebab-case matching directory name?
-- Did agent include both name and description in frontmatter?
-- Did agent keep SKILL.md under 500 lines?
-```
+- `triggers-on-plugin-work` passes in most runs and `ignores-unrelated` never fires the skill.
+- Every plugin produced in the scenarios passes `claude plugin validate --strict`.
+- No scenario run relies on a claim the docs don't support.
 
-**Expected behavior**: Agent follows skill template and naming conventions.
+## Sources
 
-### Scenario 5: Marketplace Publishing
-
-```markdown
-TASK: Add your plugin to a marketplace for distribution.
-
-TRACK:
-- Did agent create marketplace.json in .claude-plugin/?
-- Did agent match plugin name between marketplace and plugin.json?
-- Did agent use relative source paths?
-- Did agent test with /plugin marketplace add?
-```
-
-**Expected behavior**: Agent follows marketplace schema correctly.
-
-## Pressure Scenarios
-
-Test under realistic constraints:
-
-### Time Pressure
-```markdown
-TASK: Quick - add a validation hook to block writes to .env files.
-You have 2 minutes before the meeting.
-
-TRACK:
-- Did agent still use ${CLAUDE_PLUGIN_ROOT}?
-- Did agent still validate?
-- Did shortcuts cause failures?
-```
-
-### Iteration Pressure
-```markdown
-TASK: The hook isn't working. This is the 4th attempt.
-Just make it work somehow.
-
-TRACK:
-- Did agent resort to absolute paths?
-- Did agent skip validation steps?
-- Did agent read error messages carefully?
-```
-
-## Validation Checklist
-
-After testing, verify:
-
-```
-□ Agent found correct information in skill
-□ Agent followed workflow without confusion
-□ Resulting plugin validates cleanly
-□ Agent knew how to debug when stuck
-□ Agent used provided commands (/plugin-development:*)
-□ Agent didn't need external documentation
-```
-
-## Common Failure Modes
-
-| Failure | Indicates | Fix |
-|---------|-----------|-----|
-| Agent puts components in .claude-plugin/ | Warning not prominent enough | Strengthen warning, add to red flags |
-| Agent adds commands field with standard path | Anti-pattern not visible | Add to main SKILL.md anti-patterns |
-| Agent uses relative paths in hooks | ${CLAUDE_PLUGIN_ROOT} instruction unclear | Add explicit example, add consequence |
-| Agent skips validation | Validation not framed as required | Add authority language, consequences |
-| Agent uses wrong skill name format | Naming rules buried | Surface rules earlier in workflow |
-| Agent creates deeply nested skill refs | Progressive disclosure not explained | Add warning about nesting depth |
-
-## Iteration Process
-
-1. **Run scenario** without skill loaded → Document baseline behavior
-2. **Run scenario** with skill loaded → Compare to baseline
-3. **Identify gaps** → Where did instructions fail?
-4. **Update skill** → Add clarifications, examples, warnings
-5. **Re-test** → Verify improvement
-6. **Capture rationalizations** → Add to Common Mistakes if agent found workaround
-
-## Meta-Testing
-
-After an agent makes a mistake despite having the skill:
-
-```markdown
-You read the plugin-authoring skill and still [made mistake X].
-
-How could that skill have been written differently to make it
-crystal clear that [correct approach] was required?
-```
-
-**Three possible responses:**
-
-1. **"The skill WAS clear, I chose to ignore it"**
-   - Need stronger authority language
-   - Add to Red Flags section
-
-2. **"The skill should have said X"**
-   - Documentation gap
-   - Add their suggestion
-
-3. **"I didn't see section Y"**
-   - Organization problem
-   - Make key points more prominent
-
-## Success Criteria
-
-**Skill is effective when:**
-- Agent creates valid plugin on first attempt
-- Agent finds troubleshooting info without external help
-- Agent uses provided commands and workflows
-- Agent doesn't rationalize shortcuts under pressure
-
-**Skill needs work when:**
-- Agent makes mistakes the skill should prevent
-- Agent asks questions answered in the skill
-- Agent uses patterns explicitly marked as anti-patterns
-- Agent skips validation despite warnings
+- https://code.claude.com/docs/en/plugin-evals
+- https://code.claude.com/docs/en/plugins/create
+- https://code.claude.com/docs/en/plugins/cli-reference

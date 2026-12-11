@@ -1,71 +1,63 @@
 #!/usr/bin/env bash
-# validate-plugin.sh - Basic plugin structure validation
-# Exit codes: 0=OK, 1=warning (non-blocking), 2=error (blocking)
+# validate-plugin.sh: PostToolUse hook (Write|Edit). After Claude edits a plugin or
+# marketplace file, run the official validator on the enclosing plugin or marketplace
+# and report problems back to Claude.
+#
+# Never blocks a write: PostToolUse runs after the tool has already succeeded.
+# Exit codes (https://code.claude.com/docs/en/hooks#exit-code-output):
+#   0 = nothing to report
+#   2 = validation failed; stderr is shown to Claude so it can fix the file
+# Missing jq or claude: skip quietly rather than fail every edit.
 
-set -euo pipefail
+set -uo pipefail
 
-# Read JSON input from stdin to get the file being written/edited
-INPUT=$(cat)
-FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+command -v jq >/dev/null 2>&1 || exit 0
 
-# If no file path, skip validation
-if [ -z "$FILE_PATH" ]; then
-  exit 0
-fi
+FILE_PATH=$(jq -r '.tool_input.file_path // empty' 2>/dev/null) || exit 0
+[ -n "$FILE_PATH" ] || exit 0
+# On Windows the path arrives with backslashes, even under Git Bash.
+# https://code.claude.com/docs/en/hooks#pretooluse-input
+FILE_PATH=${FILE_PATH//\\//}
 
-# Skip validation for project-level skills (.claude/skills/)
-if [[ "$FILE_PATH" == */.claude/skills/* ]] || [[ "$FILE_PATH" == .claude/skills/* ]]; then
-  exit 0
-fi
+# Only react to files that affect how a plugin or marketplace loads.
+case "$FILE_PATH" in
+  */.claude-plugin/plugin.json | */.claude-plugin/marketplace.json | \
+  */hooks/hooks.json | */.mcp.json | */.lsp.json | \
+  */SKILL.md | */agents/*.md | */commands/*.md) ;;
+  *) exit 0 ;;
+esac
 
-# Find the plugin root by looking for .claude-plugin/plugin.json
-# Walk up from the file's directory
-FILE_DIR=$(dirname "$FILE_PATH")
-
-# Convert to absolute path if relative
-if [[ "$FILE_DIR" != /* ]]; then
-  FILE_DIR="$PWD/$FILE_DIR"
-fi
-
-# Normalize path (remove .. and .)
-FILE_DIR=$(cd "$FILE_DIR" 2>/dev/null && pwd || echo "$FILE_DIR")
-
-PLUGIN_ROOT=""
-CHECK_DIR="$FILE_DIR"
-
-while [ "$CHECK_DIR" != "/" ]; do
-  if [ -f "$CHECK_DIR/.claude-plugin/plugin.json" ]; then
-    PLUGIN_ROOT="$CHECK_DIR"
+# Walk up from the edited file to the nearest plugin or marketplace root.
+DIR=$(dirname "$FILE_PATH")
+ROOT=""
+while [ -n "$DIR" ] && [ "$DIR" != "/" ] && [ "$DIR" != "." ]; do
+  if [ -f "$DIR/.claude-plugin/plugin.json" ] || [ -f "$DIR/.claude-plugin/marketplace.json" ]; then
+    ROOT="$DIR"
     break
   fi
-  CHECK_DIR=$(dirname "$CHECK_DIR")
+  DIR=$(dirname "$DIR")
 done
+[ -n "$ROOT" ] || exit 0
 
-# If not inside a plugin directory, skip validation
-if [ -z "$PLUGIN_ROOT" ]; then
+if command -v claude >/dev/null 2>&1; then
+  if ! OUTPUT=$(claude plugin validate "$ROOT" 2>&1); then
+    {
+      printf 'claude plugin validate %s failed after editing %s:\n\n' "$ROOT" "$FILE_PATH"
+      printf '%s\n' "$OUTPUT" | grep -E '✘|❯|rror|Validation failed' | head -40
+      printf '\nFix the errors above, or run /plugin-development:validate for a full report.\n'
+    } >&2
+    exit 2
+  fi
   exit 0
 fi
 
-# Now validate the plugin structure
-cd "$PLUGIN_ROOT"
-
-ERRS=()
-
-# Check for core plugin structure
-[ -f ".claude-plugin/plugin.json" ] || ERRS+=("Missing .claude-plugin/plugin.json")
-
-# Check for at least one component directory (commands, agents, skills, or hooks)
-if [ ! -d "commands" ] && [ ! -d "agents" ] && [ ! -d "skills" ] && [ ! -d "hooks" ]; then
-  ERRS+=("No component directories found (commands/, agents/, skills/, or hooks/)")
-fi
-
-# If errors found, output them and exit with code 2 to block
-if [ "${#ERRS[@]}" -gt 0 ]; then
-  printf "❌ Plugin validation failed:\n" 1>&2
-  printf "  %s\n" "${ERRS[@]}" 1>&2
-  printf "\nRun /plugin-development:validate for detailed checks\n" 1>&2
-  exit 2
-fi
-
-# Validation passed
+# Fallback without the claude CLI: at least catch invalid JSON.
+case "$FILE_PATH" in
+  *.json)
+    if ! ERR=$(jq empty "$FILE_PATH" 2>&1); then
+      printf 'Invalid JSON in %s:\n%s\n' "$FILE_PATH" "$ERR" >&2
+      exit 2
+    fi
+    ;;
+esac
 exit 0

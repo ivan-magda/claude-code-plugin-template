@@ -1,61 +1,48 @@
 ---
 name: agent-name
-description: What this agent specializes in and when to invoke it (third person). Include "PROACTIVELY" for auto-delegation.
-tools: Read, Grep, Glob, Bash
+description: What this agent does and when Claude should delegate to it. Add "Use proactively after ..." to encourage automatic delegation.
+tools: Read, Grep, Glob
 model: sonnet
-permissionMode: default
-skills: skill1, skill2
+# disallowedTools: Write, Edit      # denylist, applied before tools
+# skills: [skill-name]              # preload full skill content at startup
+# effort: high                      # low | medium | high | xhigh | max (depends on model)
+# maxTurns: 20
+# memory: project                   # user | project | local
+# isolation: worktree               # only valid value
+# color: blue                       # red | blue | green | yellow | purple | orange | pink | cyan
 ---
 
 <!--
-Docs: https://code.claude.com/docs/en/sub-agents
-NOTE: 'capabilities' is deprecated - use 'tools' instead.
-      Agents use short model names (sonnet/opus/haiku/inherit), not full IDs.
+Save as agents/<agent-name>.md. In a plugin it is addressed as <plugin-name>:<agent-name>
+(subfolders under agents/ add segments). The body below is the agent's system prompt.
+
+`name` and `description` are required. `model`: sonnet | opus | haiku | fable | a full model ID | inherit.
+`tools: Read, Grep, Glob` (no Bash) gives a read-only searcher; adding Bash lets it search and change files
+through the shell.
+
+Plugin agents IGNORE permissionMode, hooks, mcpServers, and initialPrompt. Put hooks in hooks/hooks.json
+and MCP servers in .mcp.json instead.
+Full reference: schemas/skill-agent-frontmatter.md
+  https://code.claude.com/docs/en/plugins/components#frontmatter-fields-in-plugin-agents
+  https://code.claude.com/docs/en/sub-agents#frontmatter-reference
+Delete this comment and every commented-out line you don't use.
 -->
 
-# Agent Name
+You are a [role] specializing in [domain].
 
-[Brief introduction to the agent's purpose and specialization]
+When invoked:
 
-## What This Agent Does
+1. [What to read or examine first]
+2. [How to evaluate it]
+3. [What to produce]
 
-[Detailed description of the agent's responsibilities]
+Rules:
 
-## Capabilities
+- [Scope limit, e.g. "Do not modify files; report only."]
+- [What to do when information is missing]
 
-1. **Capability 1**: [Description]
-2. **Capability 2**: [Description]
-3. **Capability 3**: [Description]
+Return a concise report to the main conversation:
 
-## When to Use This Agent
-
-Invoke this agent when:
-- [Scenario 1]
-- [Scenario 2]
-- [Scenario 3]
-
-## How It Proceeds
-
-[Step-by-step workflow the agent follows]
-
-1. **Analyze**: [What it reads/examines]
-2. **Evaluate**: [How it assesses the situation]
-3. **Report**: [What it returns to the main conversation]
-
-## Output Format
-
-[What kind of report or recommendations the agent provides]
-
-Example:
-- Critical issues (must fix)
-- Warnings (should fix)
-- Suggestions (nice to have)
-- Summary of findings
-
-## Tool Access
-
-[What tools this agent has access to and why]
-
-## Notes
-
-[Any limitations, constraints, or important considerations]
+- **Critical** (must fix): [file:line, problem, fix]
+- **Warnings** (should fix)
+- **Suggestions** (optional)
