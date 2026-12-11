@@ -1,6 +1,6 @@
 # Claude Code Plugin Marketplace Template
 
-Create and distribute Claude Code plugins for your team or community. This GitHub template gives you a working marketplace structure, scaffolding commands, validation, and CI/CD automation.
+Create and distribute Claude Code plugins for your team or community. This GitHub template gives you a working marketplace, a plugin development toolkit, CI validation, and a local mirror of the official plugin docs.
 
 [![GitHub stars](https://img.shields.io/github/stars/ivan-magda/claude-code-plugin-template?style=social)](https://github.com/ivan-magda/claude-code-plugin-template/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/ivan-magda/claude-code-plugin-template?style=social)](https://github.com/ivan-magda/claude-code-plugin-template/network/members)
@@ -9,122 +9,121 @@ Create and distribute Claude Code plugins for your team or community. This GitHu
 
 ## Features
 
-- **Skip the boilerplate.** Marketplace structure, plugin manifests, and GitHub Actions validation come ready to use.
-- **Plugin development toolkit.** Scaffold plugins, add commands, skills, agents, and hooks, then validate before release.
-- **Team distribution.** Set up automatic marketplace installation for your projects.
-- **Docs and a working example.** Guides for every plugin component, plus a `hello-world` plugin you can copy.
+- **Skip the boilerplate.** Marketplace file, plugin manifests, and GitHub Actions validation come ready to use.
+- **Plugin development toolkit.** Scaffold plugins skills-first, add agents and hooks, validate with the official validator, and review before release.
+- **Team distribution.** Register the marketplace for everyone who works in a repository.
+- **Docs and a working example.** A mirror of the official plugin, skill, hook, and marketplace docs, plus a `hello-world` plugin you can copy.
 
-## What's Included
+## What's included
 
 | Component | Description |
-|-----------|-------------|
-| **Marketplace Configuration** | `.claude-plugin/marketplace.json` following the [official schema](https://code.claude.com/docs/en/plugin-marketplaces#marketplace-schema) |
-| **Plugin Development Toolkit** | `plugin-development` plugin with 7 slash commands, a `plugin-authoring` skill for ambient guidance, and a reviewer agent |
-| **Example Plugin** | `hello-world` plugin showing a minimal working structure |
-| **CI/CD Workflows** | GitHub Actions that validate every plugin on each push and PR |
-| **Documentation** | Guides for plugins, hooks, settings, commands, skills, and sub-agents |
+| :- | :- |
+| **Marketplace** | `.claude-plugin/marketplace.json` following the [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference#top-level-fields) |
+| **Plugin development toolkit** | `plugin-development`: 7 action skills (`/plugin-development:init`, `add-skill`, ...), a `plugin-authoring` reference skill, a reviewer agent, and a hook that re-validates plugin files after edits |
+| **Example plugin** | `hello-world`, a minimal working plugin |
+| **CI** | GitHub Actions that check the marketplace and every plugin on each push and PR |
+| **Docs mirror** | [`docs/`](docs/README.md): official pages on plugins, marketplaces, skills, subagents, hooks, MCP, settings, and permissions |
 
-## Quick Start
+## Quick start
 
-### 1. Create Your Marketplace
+### 1. Create your marketplace
 
-Click **"Use this template"** on GitHub, then clone your new repository:
+Click **Use this template** on GitHub, then clone your repository:
 
 ```bash
 git clone https://github.com/your-org/your-marketplace-name.git
 cd your-marketplace-name
 ```
 
-### 2. Customize the Marketplace
+### 2. Customize the marketplace
 
-Update `.claude-plugin/marketplace.json` with your organization details:
+Edit `.claude-plugin/marketplace.json`. Change the top-level `name`, `owner`, and `metadata.description`, and keep the existing `plugins` entries for now:
 
 ```json
 {
-  "name": "my-team-marketplace",
+  "name": "acme-plugins",
   "owner": {
     "name": "Your Organization",
     "email": "team@your-org.com"
   },
   "metadata": {
-    "description": "A curated collection of Claude Code plugins for our team",
-    "version": "1.0.0"
+    "description": "Claude Code plugins for our team"
   },
-  "plugins": []
+  "plugins": [ "...keep the existing entries..." ]
 }
 ```
 
-### 3. Install the Plugin Development Toolkit
+The marketplace `name` is what users type after `@` when installing (`my-plugin@acme-plugins`). It may contain letters, digits, `.`, `_`, and `-`, must start with a letter or digit, and can't be one of the names reserved for Anthropic. Pick one other marketplaces are unlikely to use ([Reserved names](https://code.claude.com/docs/en/plugins/marketplace-reference#reserved-names)). The rest of this README uses `my-team-plugin-marketplace`, the name the template ships with.
 
-```bash
-# Start Claude Code
-claude
+### 3. Install the plugin development toolkit
 
-# Add your local marketplace
-/plugin marketplace add .
+From the repository root, start Claude Code and run:
 
-# Install the development toolkit
-/plugin install plugin-development@my-team-marketplace
+```
+/plugin marketplace add ./
+/plugin install plugin-development@my-team-plugin-marketplace
 ```
 
-### 4. Create Your First Plugin
+The same from your shell: `claude plugin marketplace add ./` and `claude plugin install plugin-development@my-team-plugin-marketplace`. A relative path must start with `./` or `../`; otherwise it's read as a GitHub repository ([Add a marketplace](https://code.claude.com/docs/en/plugins/install#add-a-marketplace)).
 
-```bash
-# Scaffold a new plugin
-/plugin-development:init my-awesome-plugin
+### 4. Create your first plugin
 
-# Add components
-/plugin-development:add-command my-command "Description of what it does"
-/plugin-development:add-skill my-skill "Use when working with..."
-
-# Validate before publishing
-/plugin-development:validate
+```
+/plugin-development:init my-plugin
+/plugin-development:add-skill review "Review a PR for our style rules. Use when asked to review a PR."
+/plugin-development:validate plugins/my-plugin
 ```
 
-## Plugin Development Commands
+Then try it: `claude --plugin-dir ./plugins/my-plugin`, and run `/reload-plugins` after each edit.
 
-The `plugin-development` plugin provides these commands:
+Official alternatives: `claude plugin init <name>` scaffolds a personal plugin under `~/.claude/skills/<name>/` ([plugin init](https://code.claude.com/docs/en/plugins/cli-reference#plugin-init)), and the [Create a plugin](https://code.claude.com/docs/en/plugins/create) tutorial walks through it by hand.
 
-| Command | Description |
-|---------|-------------|
-| `/plugin-development:init [name]` | Scaffold a new plugin with standard structure |
-| `/plugin-development:add-command [name] [desc]` | Add a new slash command |
-| `/plugin-development:add-skill [name] [desc]` | Add a new skill with SKILL.md |
-| `/plugin-development:add-agent [name] [desc]` | Add a new sub-agent |
-| `/plugin-development:add-hook [event] [matcher]` | Add a hook configuration |
-| `/plugin-development:validate` | Validate plugin structure and configuration |
-| `/plugin-development:test-local` | Create dev marketplace for local testing |
+## Plugin development skills
 
-## Repository Structure
+| Skill | Purpose |
+| :- | :- |
+| `/plugin-development:init <name>` | Scaffold a plugin (manifest, README, starter skill) and register it in the marketplace |
+| `/plugin-development:add-skill <name> "<description>"` | Add a skill, the preferred component for actions and knowledge |
+| `/plugin-development:add-command <name> "<description>"` | Add a flat command file (older form of skills) |
+| `/plugin-development:add-agent <name> "<description>"` | Add a subagent |
+| `/plugin-development:add-hook <Event> [matcher]` | Add a hook and its script |
+| `/plugin-development:validate [path]` | Run `claude plugin validate`, then extra checks |
+| `/plugin-development:test-local [path]` | Load a plugin with `--plugin-dir` or through a local marketplace |
+
+Details: [plugin-development README](plugins/plugin-development/README.md).
+
+## Repository structure
 
 ```
 ├── .claude-plugin/
-│   └── marketplace.json          # Marketplace configuration
-├── .github/
-│   └── workflows/
-│       └── validate-plugins.yml  # CI/CD validation
-├── docs/                         # Documentation
-│   ├── plugins.md                # Plugin development guide
-│   ├── plugins-reference.md      # Technical specifications
-│   ├── plugin-marketplaces.md    # Marketplace management
-│   ├── hooks.md                  # Event-driven automation
-│   ├── settings.md               # Configuration options
-│   ├── slash-commands.md         # Command system reference
-│   ├── skills.md                 # Agent skills guide
-│   └── sub-agents.md             # Sub-agent system
+│   └── marketplace.json          # marketplace definition
+├── .github/workflows/
+│   └── validate-plugins.yml      # CI validation
+├── docs/                         # mirror of the official docs (see docs/README.md)
+│   ├── plugins/                  # plugin pages: create, components, loading, marketplaces, mods, ...
+│   ├── hooks.md, hooks-guide.md
+│   ├── skills.md, sub-agents.md
+│   ├── mcp.md, settings.md, settings-reference.md, permissions.md, ...
+│   └── README.md                 # index: each file -> its source URL
 └── plugins/
-    ├── hello-world/              # Example plugin
-    └── plugin-development/       # Development toolkit
+    ├── hello-world/              # example plugin
+    └── plugin-development/       # development toolkit
 ```
 
-## Team Distribution
+## Team distribution
 
-Configure automatic marketplace installation for your team by adding `.claude/settings.json` to your projects:
+To register the marketplace for everyone who works in one of your repositories, run this once in that repository and commit the `.claude/settings.json` it writes ([Register the marketplace for everyone in a repository](https://code.claude.com/docs/en/plugins/host-marketplace#register-the-marketplace-for-everyone-in-a-repository)):
+
+```bash
+claude plugin marketplace add your-org/your-marketplace-name --scope project
+```
+
+The resulting setting looks like this:
 
 ```json
 {
   "extraKnownMarketplaces": {
-    "my-team-marketplace": {
+    "my-team-plugin-marketplace": {
       "source": {
         "source": "github",
         "repo": "your-org/your-marketplace-name"
@@ -134,185 +133,112 @@ Configure automatic marketplace installation for your team by adding `.claude/se
 }
 ```
 
-When team members trust the repository folder, Claude Code installs the marketplace for them. See [Configure team marketplaces](https://code.claude.com/docs/en/discover-plugins#configure-team-marketplaces) for details.
+What happens for teammates ([Require plugins per repository](https://code.claude.com/docs/en/plugins/org#require-plugins-per-repository)):
+
+- Claude Code registers the marketplace once they accept the workspace trust dialog for the folder. In untrusted folders the entry is ignored without a message.
+- Listing plugins in `enabledPlugins` doesn't install them. Each contributor runs `claude plugin install <plugin>@my-team-plugin-marketplace --scope project` once.
+
+Organization-wide rollout (managed settings, allowlists) is covered in [Manage plugins for your organization](https://code.claude.com/docs/en/plugins/org).
 
 ## Installing from GitHub
 
-Once your marketplace is published to GitHub, users can install plugins with:
-
-```bash
-# Add the marketplace
+```
 /plugin marketplace add your-org/your-marketplace-name
-
-# Install a plugin
-/plugin install plugin-name@your-marketplace-name
+/plugin install plugin-name@my-team-plugin-marketplace
 ```
 
-## Local Testing
+Updates: third-party marketplaces don't auto-update by default. Users refresh with `/plugin marketplace update my-team-plugin-marketplace`, or update one plugin with `claude plugin update <plugin>@my-team-plugin-marketplace`. A plugin with a `version` only updates when that string changes, so bump it on every release or omit it to track commits ([Versions and updates](https://code.claude.com/docs/en/plugins/loading#versions-and-updates)).
 
-Test your plugins before publishing:
+## Local testing
 
 ```bash
-# Navigate to your marketplace
-cd your-marketplace-name
-
-# Start Claude Code
-claude
-
-# Add local marketplace
-/plugin marketplace add .
-
-# Install and test a plugin
-/plugin install hello-world@my-team-marketplace
-/hello World
+claude plugin validate ./plugins/my-plugin        # check manifest and frontmatter
+claude --plugin-dir ./plugins/my-plugin           # load for one session
 ```
 
-For iterative development:
-
-```bash
-# After making changes
-/plugin-development:validate
-/plugin uninstall plugin-name@my-team-marketplace
-/plugin install plugin-name@my-team-marketplace
-```
+In the session, run `/reload-plugins` after each edit and check `/plugin` for errors. To test the real install path, add this repository as a marketplace (`/plugin marketplace add ./`) and install from it. Plugins from a local-path marketplace load in place, so edits apply after `/reload-plugins` without reinstalling ([In-place and copied plugins](https://code.claude.com/docs/en/plugins/loading#in-place-and-copied-plugins)).
 
 ## Uninstalling
 
-Remove the marketplace and its plugins from Claude Code:
-
 ```bash
-# Remove a specific plugin
-/plugin uninstall plugin-name@my-team-marketplace
-
-# Remove the marketplace entirely
-/plugin marketplace remove my-team-marketplace
+claude plugin uninstall plugin-name@my-team-plugin-marketplace   # one plugin
+claude plugin marketplace remove my-team-plugin-marketplace      # the marketplace and every plugin installed from it
 ```
 
-To remove everything, delete the cloned repository directory.
+Deleting the cloned folder doesn't unregister the marketplace; remove it with the command above ([plugin marketplace remove](https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-remove)).
 
-## Creating Plugins Manually
+## Creating plugins manually
 
-If you prefer manual setup over the scaffolding commands:
+1. Create the plugin directory and manifest:
 
-### 1. Create Plugin Directory
+   ```bash
+   mkdir -p plugins/my-plugin/.claude-plugin plugins/my-plugin/skills/hello
+   ```
 
-```bash
-mkdir -p plugins/my-plugin/.claude-plugin
-mkdir -p plugins/my-plugin/commands
-```
+   `plugins/my-plugin/.claude-plugin/plugin.json`:
 
-### 2. Add Plugin Manifest
+   ```json
+   {
+     "name": "my-plugin",
+     "version": "0.1.0",
+     "description": "What your plugin does",
+     "author": { "name": "Your Name" }
+   }
+   ```
 
-Create `plugins/my-plugin/.claude-plugin/plugin.json`:
+   The name is permanent once published, should be kebab-case, and can't start with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin-` ([name](https://code.claude.com/docs/en/plugins/manifest-reference#name)).
 
-```json
-{
-  "name": "my-plugin",
-  "version": "1.0.0",
-  "description": "Description of what your plugin does",
-  "author": {
-    "name": "Your Name",
-    "email": "your-email@example.com"
-  },
-  "license": "MIT",
-  "keywords": ["keyword1", "keyword2"]
-}
-```
+2. Add a skill at `plugins/my-plugin/skills/hello/SKILL.md`:
 
-### 3. Create a Command
+   ```markdown
+   ---
+   description: Greet the user. Use when the user asks for a greeting.
+   disable-model-invocation: true
+   ---
 
-Create `plugins/my-plugin/commands/my-command.md`:
+   Greet the user warmly and ask how you can help.
+   ```
 
-```markdown
----
-description: Brief description of what the command does
-argument-hint: [arg1] [arg2]
----
+   It runs as `/my-plugin:hello` ([Create a plugin](https://code.claude.com/docs/en/plugins/create#create-your-first-plugin)).
 
-# My Command
+3. Register it in `.claude-plugin/marketplace.json`. Keep the entry `name` equal to the manifest `name`, and set `version` in `plugin.json` only:
 
-Instructions for Claude on how to execute this command.
+   ```json
+   {
+     "name": "my-plugin",
+     "source": "./plugins/my-plugin",
+     "description": "What your plugin does",
+     "category": "productivity"
+   }
+   ```
 
-## Steps
-
-1. First step
-2. Second step
-3. Third step
-```
-
-### 4. Register in Marketplace
-
-Add to `.claude-plugin/marketplace.json`:
-
-```json
-{
-  "plugins": [
-    {
-      "name": "my-plugin",
-      "description": "Description of what your plugin does",
-      "version": "1.0.0",
-      "author": {
-        "name": "Your Name"
-      },
-      "source": "./plugins/my-plugin",
-      "category": "utilities",
-      "tags": ["tag1", "tag2"]
-    }
-  ]
-}
-```
+4. Validate: `claude plugin validate . && claude plugin validate ./plugins/my-plugin`.
 
 ## Documentation
 
-### Local Guides (in `docs/`)
+- **Local mirror:** [docs/README.md](docs/README.md) lists every mirrored page with its source URL.
+- **Official docs:** [Plugins overview](https://code.claude.com/docs/en/plugins/overview), [Create a plugin](https://code.claude.com/docs/en/plugins/create), [Plugin components](https://code.claude.com/docs/en/plugins/components), [Plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference), [Create a marketplace](https://code.claude.com/docs/en/plugins/create-marketplace), [Marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference), [Skills](https://code.claude.com/docs/en/skills), [Hooks](https://code.claude.com/docs/en/hooks).
 
-| Guide | Description |
-|-------|-------------|
-| [Plugin Development](docs/plugins.md) | Guide to creating plugins |
-| [Plugin Reference](docs/plugins-reference.md) | Technical specifications and schemas |
-| [Plugin Marketplaces](docs/plugin-marketplaces.md) | Marketplace creation and management |
-| [Hooks](docs/hooks.md) | Event-driven automation |
-| [Settings](docs/settings.md) | Configuration and customization |
-| [Slash Commands](docs/slash-commands.md) | Command system reference |
-| [Skills](docs/skills.md) | Agent capabilities and expertise |
-| [Sub-Agents](docs/sub-agents.md) | Specialized AI assistants |
-
-### Official Claude Code Documentation
-
-- [Plugins Overview](https://code.claude.com/docs/en/plugins): plugin development guide
-- [Plugin Marketplaces](https://code.claude.com/docs/en/plugin-marketplaces): marketplace management
-- [Plugins Reference](https://code.claude.com/docs/en/plugins-reference): technical specifications
-- [Slash Commands](https://code.claude.com/docs/en/slash-commands): command development
-
-## Example Plugins
+## Example plugins
 
 ### hello-world
 
-A minimal plugin showing the basic structure:
+A minimal plugin with one command:
 
-```bash
-/plugin install hello-world@my-team-marketplace
-/hello World
-# Output: Hello, World! 👋
+```
+/hello-world:hello World
 ```
 
 ### plugin-development
 
-The toolkit you use to build and validate plugins:
-
-- **7 slash commands** for scaffolding and validation
-- **plugin-authoring skill** for ambient guidance
-- **plugin-reviewer agent** for release readiness audits
-- **Automated hooks** for validation and formatting
-
-See the [plugin-development README](plugins/plugin-development/README.md) for details.
+The toolkit for building and validating plugins: 7 action skills, the `plugin-authoring` reference skill, the `plugin-reviewer` agent, and a post-edit validation hook. See the [plugin-development README](plugins/plugin-development/README.md).
 
 ## Contributing
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-plugin`)
 3. Make your changes
-4. Run validation (`/plugin-development:validate`)
+4. Validate: `claude plugin validate . --strict` and `claude plugin validate ./plugins/<name> --strict` (or `/plugin-development:validate`)
 5. Commit your changes (`git commit -m 'Add amazing plugin'`)
 6. Push to the branch (`git push origin feature/amazing-plugin`)
 7. Open a Pull Request
@@ -327,6 +253,6 @@ MIT License. See [LICENSE](LICENSE) for details.
 
 ## Resources
 
-- [Claude Code Documentation](https://code.claude.com/docs)
+- [Claude Code documentation](https://code.claude.com/docs/en/overview)
 - [Anthropic Discord](https://discord.com/invite/anthropic): community support
 - [Claude Code GitHub](https://github.com/anthropics/claude-code): official repository

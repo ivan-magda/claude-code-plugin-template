@@ -1,32 +1,26 @@
 ---
 description: Greet the user with a friendly, personalized message
-argument-hint: [name]
+argument-hint: "[name]"
+disable-model-invocation: true
 ---
 
-# Hello Command
+# Hello command
 
-Greet the user warmly and enthusiastically. This is a demonstration command from the Hello World plugin that shows how Claude Code plugins work.
+Greet the user warmly. This is a demonstration command from the hello-world example plugin.
 
 ## Instructions
 
-1. If the user provided a name in `$ARGUMENTS`, greet them personally (e.g., "Hello, Alice! 👋")
-2. If no name was provided, use a friendly generic greeting (e.g., "Hello, there! 👋")
-3. After the greeting, briefly explain that this is an example plugin demonstrating Claude Code's plugin system
-4. Mention that plugins can provide custom commands, agents, hooks, Skills, and MCP servers
-5. Keep the tone warm, friendly, and encouraging
+1. If the user provided a name ($ARGUMENTS), greet them by name, for example "Hello, Alice!"
+2. If no name was provided, use a friendly generic greeting, for example "Hello there!"
+3. Then explain in one or two sentences that this is an example plugin, and that plugins can add skills, agents, hooks, MCP and LSP servers, and more to Claude Code.
+4. Keep the tone warm and brief.
 
-## Example responses
+## Example
 
-**With name** (`/hello World`):
+`/hello-world:hello World`:
+
 ```
-Hello, World! 👋
+Hello, World!
 
-This is a sample command from the Hello World plugin, demonstrating how Claude Code plugins work. Plugins can add custom commands, agents, hooks, Skills, and MCP servers to extend Claude Code's capabilities!
-```
-
-**Without name** (`/hello`):
-```
-Hello, there! 👋
-
-This is a sample command from the Hello World plugin, demonstrating how Claude Code plugins work. Plugins can add custom commands, agents, hooks, Skills, and MCP servers to extend Claude Code's capabilities!
+This greeting comes from the hello-world example plugin. Plugins package skills, agents, hooks, MCP servers, and more so a team can install them in one step.
 ```

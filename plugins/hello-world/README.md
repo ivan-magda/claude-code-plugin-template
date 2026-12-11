@@ -1,97 +1,55 @@
-# Hello World Plugin
+# hello-world
 
-A simple example plugin that demonstrates the basic structure and functionality of Claude Code plugins.
+A minimal example plugin: one command that greets the user. Use it to see how a plugin is laid out and how its commands are named.
 
-## Overview
+## Usage
 
-This plugin provides a `/hello` command that greets users with a friendly message. It serves as a template and learning resource for creating your own Claude Code plugins.
-
-## Commands
-
-### `/hello [name]`
-
-Greets the user with a personalized message.
-
-**Usage:**
 ```
-/hello
-/hello World
-/hello Team
+/hello-world:hello
+/hello-world:hello Alice
 ```
 
-**Examples:**
+Plugin commands are namespaced by the plugin name: `commands/hello.md` in the `hello-world` plugin runs as `/hello-world:hello` ([Commands](https://code.claude.com/docs/en/plugins/components#commands)).
+
+## Install
+
+From the root of this repository:
+
 ```
-> /hello Alice
-Hello, Alice! 👋
-
-This is a sample command from the Hello World plugin, demonstrating how Claude Code 
-plugins work. Plugins can add custom commands, agents, hooks, Skills, and MCP servers 
-to extend Claude Code's capabilities!
-
-> /hello
-Hello, there! 👋
-
-This is a sample command from the Hello World plugin, demonstrating how Claude Code 
-plugins work. Plugins can add custom commands, agents, hooks, Skills, and MCP servers 
-to extend Claude Code's capabilities!
+/plugin marketplace add ./
+/plugin install hello-world@my-team-plugin-marketplace
 ```
 
-## Installation
+Replace `my-team-plugin-marketplace` with the `name` in `.claude-plugin/marketplace.json` if you renamed it. To try it without installing: `claude --plugin-dir ./plugins/hello-world`.
 
-### From the Marketplace
-
-If you're using this plugin from a marketplace:
-
-```bash
-# Add the marketplace
-/plugin marketplace add owner/repo
-
-# Install the plugin
-/plugin install hello-world@marketplace-name
-```
-
-### For Template Users
-
-If you're using this as a template to create your own plugins:
-
-1. Clone this repository
-2. The plugin is automatically available through the local marketplace
-3. Test locally using `/plugin marketplace add ./path-to-repo`
-
-## File Structure
+## Layout
 
 ```
 hello-world/
 ├── .claude-plugin/
-│   └── plugin.json          # Plugin metadata and configuration
+│   └── plugin.json      # name, version, description, author
 ├── commands/
-│   └── hello.md             # Command implementation
-└── README.md                # This file
+│   └── hello.md         # the /hello-world:hello command
+└── README.md
 ```
 
-## How It Works
+`commands/` is the older form of plugin commands and still works. For new plugins, prefer a skill: `skills/hello/SKILL.md` runs as the same `/hello-world:hello` and can also bundle supporting files ([Create a plugin](https://code.claude.com/docs/en/plugins/create#create-your-first-plugin)). See `plugins/plugin-development` for a toolkit that scaffolds skills-first plugins.
 
-1. **Plugin Metadata** (`.claude-plugin/plugin.json`): Defines the plugin name, version, description, author, and other metadata
-2. **Command Definition** (`commands/hello.md`): Contains the prompt with frontmatter that Claude executes when the command is invoked
-3. **Marketplace Registration**: The plugin is registered in the `.claude-plugin/marketplace.json` file at the repository root
+## Make your own
 
-## Customization
+1. Copy this directory and rename it (kebab-case; the name is permanent once published).
+2. Update `.claude-plugin/plugin.json`.
+3. Add skills under `skills/<name>/SKILL.md`.
+4. Add an entry to `.claude-plugin/marketplace.json` whose `name` matches `plugin.json`.
+5. Run `claude plugin validate ./plugins/<your-plugin>`.
 
-To create your own plugin based on this template:
+## Learn more
 
-1. Copy the `hello-world` directory
-2. Rename it to your plugin name (use kebab-case)
-3. Update `.claude-plugin/plugin.json` with your plugin details
-4. Create your command files in `commands/`
-5. Update the README.md
-6. Add your plugin to the marketplace.json
-
-## Learn More
-
-- [Claude Code Plugins Documentation](https://code.claude.com/docs/en/plugins)
-- [Plugin Marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)
-- [Plugins Reference](https://code.claude.com/docs/en/plugins-reference)
-- [Slash Commands](https://code.claude.com/docs/en/slash-commands)
+- [Plugins overview](https://code.claude.com/docs/en/plugins/overview)
+- [Create a plugin](https://code.claude.com/docs/en/plugins/create)
+- [Plugin components](https://code.claude.com/docs/en/plugins/components)
+- [Plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)
+- [Create a marketplace](https://code.claude.com/docs/en/plugins/create-marketplace)
 
 ## License
 
