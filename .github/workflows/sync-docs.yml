@@ -67,7 +67,7 @@ jobs:
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/report.md" ]; then
-            cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"   # also in the log
           else
             echo "No report: the download step didn't finish." >> "$GITHUB_STEP_SUMMARY"
           fi
