@@ -53,3 +53,4 @@ skip mcp-quickstart
 skip plugins/mods/admin
 skip plugins/mods/gallery
 skip settings-example
+gone.md this-page-does-not-exist-xyz

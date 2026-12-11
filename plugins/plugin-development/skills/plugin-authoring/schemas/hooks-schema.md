@@ -145,7 +145,7 @@ Five handler types: `command`, `http`, `mcp_tool`, `prompt`, `agent` (agent hook
 |---|---|---|---|---|
 | `type` | string | yes | - | `"command"`, `"http"`, `"mcp_tool"`, `"prompt"`, `"agent"` |
 | `if` | string | no | - | One permission rule; tool events only (see above) |
-| `timeout` | number (seconds) | no | 600 for `command`/`http`/`mcp_tool`; 30 for `prompt`; 60 for `agent` | Default lowered to 30 on `UserPromptSubmit`, `Interrupt`, `PreModelSwitch`, `PostModelSwitch`, and to 10 on `MessageDisplay` ([hooks#timeouts](https://code.claude.com/docs/en/hooks#timeouts)). `SessionEnd` hooks share a 1.5 s budget. Not enforced on a running `async` hook |
+| `timeout` | number (seconds) | no | 600 for `command`/`http`/`mcp_tool`; 30 for `prompt`; 60 for `agent` | Default lowered to 30 on `UserPromptSubmit`, Interrupt, `PreModelSwitch`, `PostModelSwitch`, and to 10 on `MessageDisplay` ([hooks#timeouts](https://code.claude.com/docs/en/hooks#timeouts)). `SessionEnd` hooks share a 1.5 s budget. Not enforced on a running `async` hook |
 | `statusMessage` | string | no | - | Custom spinner text while the hook runs |
 | `once` | boolean | no | - | Removes the hook after its first successful run. Honored only in skill frontmatter; ignored in settings files and agent frontmatter |
 
@@ -253,9 +253,9 @@ Sources: [hooks#reference-scripts-by-path](https://code.claude.com/docs/en/hooks
 | `SubagentStop` | Subagent finished | `agent_type` | Subagent keeps working | all |
 | `TaskCreated` | Task created via `TaskCreate` | none | Rolls back creation | all |
 | `TaskCompleted` | Task marked completed | none | Task stays open | all |
-| `Stop` | Main agent finished responding (not on user interrupt; see `Interrupt`) | none | Claude keeps working | all |
+| `Stop` | Main agent finished responding (not on user interrupt; see Interrupt) | none | Claude keeps working | all |
 | `StopFailure` | Turn ends on an API error (instead of `Stop`) | `error` (`rate_limit`, `server_error`, `max_output_tokens`, `unknown`, ...) | No (ignored, except `terminalSequence`) | c/h/m |
-| `Interrupt` (v2.1.335+) | An interrupt (such as `Esc`) ends Claude's turn in the main conversation | `source`: `user`, `session`, `system` | No (output and exit code ignored, except `terminalSequence`) | c/h/m |
+| Interrupt (v2.1.335+) | An interrupt (such as `Esc`) ends Claude's turn in the main conversation | `source`: `user`, `session`, `system` | No (output and exit code ignored, except `terminalSequence`) | c/h/m |
 | `TeammateIdle` | Agent-team teammate about to go idle | none | Teammate keeps working | all |
 | `InstructionsLoaded` | A `CLAUDE.md` or `.claude/rules/*.md` file loads | `load_reason` | No | c/h/m |
 | `ConfigChange` | A settings, policy, or skill file changes mid-session | `source` (`user_settings`, `project_settings`, `local_settings`, `policy_settings`, `skills`) | Blocks the reload (not `policy_settings`) | c/h/m |
