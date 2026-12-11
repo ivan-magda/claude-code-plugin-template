@@ -21,7 +21,7 @@ Create and distribute Claude Code plugins for your team or community. This GitHu
 | **Marketplace** | `.claude-plugin/marketplace.json` following the [marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference#top-level-fields) |
 | **Plugin development toolkit** | `plugin-development`: 7 action skills (`/plugin-development:init`, `add-skill`, ...), a `plugin-authoring` reference skill, a reviewer agent, and a hook that re-validates plugin files after edits |
 | **Example plugin** | `hello-world`, a minimal working plugin |
-| **CI** | GitHub Actions that check the marketplace and every plugin on each push and PR |
+| **CI** | GitHub Actions that check the marketplace and every plugin on each push and PR, plus a weekly job that refreshes the docs mirror and opens a PR when the docs change |
 | **Docs mirror** | [`docs/`](docs/README.md): official pages on plugins, marketplaces, skills, subagents, hooks, MCP, settings, and permissions |
 
 ## Quick start
@@ -98,13 +98,15 @@ Details: [plugin-development README](plugins/plugin-development/README.md).
 ├── .claude-plugin/
 │   └── marketplace.json          # marketplace definition
 ├── .github/workflows/
-│   └── validate-plugins.yml      # CI validation
+│   ├── validate-plugins.yml      # CI validation
+│   └── sync-docs.yml             # weekly docs refresh -> pull request
 ├── docs/                         # mirror of the official docs (see docs/README.md)
 │   ├── plugins/                  # plugin pages: create, components, loading, marketplaces, mods, ...
 │   ├── hooks.md, hooks-guide.md
 │   ├── skills.md, sub-agents.md
 │   ├── mcp.md, settings.md, settings-reference.md, permissions.md, ...
 │   └── README.md                 # index: each file -> its source URL
+├── scripts/                      # docs sync and skill-vs-docs checks
 └── plugins/
     ├── hello-world/              # example plugin
     └── plugin-development/       # development toolkit

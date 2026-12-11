@@ -1,0 +1,72 @@
+name: Sync docs mirror
+
+# Weekly: refresh docs/ from code.claude.com, check the plugin-authoring skill
+# against the new pages, and open (or update) one pull request when anything
+# changed. Nothing to do otherwise.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: docs-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download docs
+        id: sync
+        run: scripts/sync-docs.sh "$RUNNER_TEMP/report.md"
+
+      # A pull request opened with GITHUB_TOKEN doesn't trigger other workflows,
+      # so run the skill checks here and put the results in the PR description.
+      - name: Check the skill against the new docs
+        id: checks
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          status=ok
+          {
+            echo
+            echo "### Skill coverage (scripts/check-doc-coverage.py)"
+            echo
+            echo '```'
+            python3 scripts/check-doc-coverage.py || status=needs-update
+            echo '```'
+            echo
+            echo "### Doc links in the skill (scripts/check-doc-links.py)"
+            echo
+            echo '```'
+            python3 scripts/check-doc-links.py docs plugins/plugin-development README.md docs/README.md || status=needs-update
+            echo '```'
+          } >> "$RUNNER_TEMP/report.md" 2>&1
+          {
+            echo
+            echo "---"
+            if [ "$status" = ok ]; then
+              echo "The skill still covers every listed event and field, and its doc links resolve. Review the page diffs for behavior changes, then merge."
+            else
+              echo "**The skill needs an update:** the docs added names it doesn't cover, or headings it links to changed. Update the files named above in this PR before merging."
+            fi
+          } >> "$RUNNER_TEMP/report.md"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        if: steps.sync.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: automation/docs-sync
+          delete-branch: true
+          add-paths: docs/**
+          commit-message: 'docs: sync mirror with code.claude.com'
+          title: "${{ steps.checks.outputs.status == 'ok' && 'docs: sync mirror with code.claude.com' || 'docs: sync mirror with code.claude.com (skill needs update)' }}"
+          body-path: ${{ runner.temp }}/report.md

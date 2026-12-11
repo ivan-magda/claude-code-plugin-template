@@ -28,6 +28,13 @@ jobs:
       - name: Show Claude Code version
         run: claude --version
 
+      # The plugin-authoring skill must cover every hook event and field the
+      # mirrored docs list, and its doc links must resolve against docs/.
+      - name: Check skill against docs mirror
+        run: |
+          python3 scripts/check-doc-coverage.py
+          python3 scripts/check-doc-links.py docs plugins/plugin-development README.md docs/README.md
+
       # Checks marketplace.json and every entry in it.
       # https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate
       - name: Validate marketplace

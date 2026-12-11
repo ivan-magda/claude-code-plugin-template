@@ -49,3 +49,6 @@ temp/
 *.zip
 *.tar.gz
 *.rar
+
+# Python bytecode
+__pycache__/

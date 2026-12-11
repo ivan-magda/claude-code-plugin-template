@@ -99,7 +99,7 @@ Full loop: [Test and debug](https://code.claude.com/docs/en/plugins/create#test-
 
 ## Keeping this plugin current
 
-Every rule in the skill links to the page of https://code.claude.com/docs/en/ it comes from. The repository mirrors those pages in `docs/` (see `docs/README.md` for how to refresh them). After a refresh, follow `skills/plugin-authoring/testing-plugin-authoring.md`.
+Every rule in the skill links to the page of https://code.claude.com/docs/en/ it comes from. The repository mirrors those pages in `docs/`. A weekly workflow refreshes the mirror and opens a pull request when the docs change; its title ends with "(skill needs update)" when the skill no longer covers every hook event and field the docs list, or a doc link broke (see `docs/README.md`). When updating the skill, follow `skills/plugin-authoring/testing-plugin-authoring.md`.
 
 Maintainer note: every `SKILL.md` and the agent file are substituted by Claude Code when they load, so they contain the plugin-root or skill-dir placeholders in `${...}` form only where the substituted path is intended (paths to this plugin's own reference files). Where they teach plugin authors to write a placeholder, they name it bare. Exact snippets live in the reference files, which Claude reads with the Read tool and which keep the placeholders intact ([Where each variable resolves](https://code.claude.com/docs/en/plugins/manifest-reference#where-each-variable-resolves)).
 

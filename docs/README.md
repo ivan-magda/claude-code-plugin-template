@@ -99,25 +99,21 @@ Links inside the pages point to the official site.
 | [claude-directory.md](claude-directory.md) | Explore the .claude directory | [claude-directory](https://code.claude.com/docs/en/claude-directory) |
 ## Refresh
 
-Every page is available as Markdown at its URL plus `.md`. The full page list is in https://code.claude.com/docs/llms.txt. To refresh one page (run from `docs/`):
+The mirror updates itself. Every Monday the [Sync docs mirror](../.github/workflows/sync-docs.yml) workflow runs `scripts/sync-docs.sh`, checks the `plugin-authoring` skill against the new pages, and opens or updates one pull request (`automation/docs-sync`) when anything changed. The pull request description lists:
+
+- pages that changed or were added;
+- pages that failed to download, moved (their URL now redirects), or dropped out of the official index [llms.txt](https://code.claude.com/docs/llms.txt);
+- relevant pages in `llms.txt` that aren't mirrored yet;
+- whether the skill still covers every hook event and field the docs list (`scripts/check-doc-coverage.py`) and whether its doc links still resolve (`scripts/check-doc-links.py`). If not, the title ends with "(skill needs update)".
+
+Image URLs whose CDN hash changes on every docs deploy don't count as changes, so a quiet week produces no pull request.
+
+Which pages are mirrored is set in [`scripts/docs-pages.txt`](../scripts/docs-pages.txt): one line per page (`<file> <url path>`), plus `skip <url path>` lines for relevant pages left out on purpose. To refresh by hand, run:
 
 ```bash
-curl -fsSL -o plugins/components.md https://code.claude.com/docs/en/plugins/components.md
+scripts/sync-docs.sh            # writes the report to stdout
+python3 scripts/check-doc-coverage.py
+python3 scripts/check-doc-links.py docs plugins/plugin-development README.md docs/README.md
 ```
 
-To refresh everything, loop over the table above, remembering the three legacy names:
-
-```bash
-cd docs
-for f in $(find . -name '*.md' ! -name README.md | sed 's|^\./||; s|\.md$||'); do
-  case "$f" in
-    plugins)             url=plugins/overview ;;
-    plugins-reference)   url=plugins/manifest-reference ;;
-    plugin-marketplaces) url=plugins/create-marketplace ;;
-    *)                   url=$f ;;
-  esac
-  curl -fsSL -o "$f.md" "https://code.claude.com/docs/en/$url.md" || echo "failed: $f"
-done
-```
-
-Then review `git diff docs/` and update the `plugin-development` skill where the docs changed (see `plugins/plugin-development/skills/plugin-authoring/testing-plugin-authoring.md`). When you add a page, add it to the index above.
+Every page is also available as Markdown at its URL plus `.md`.
