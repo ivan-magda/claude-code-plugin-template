@@ -37,15 +37,18 @@ def section(path, heading_re):
 
 
 def table_names(lines, field_like=True):
+    """Code spans in the first cell of each table row, plain or linked: `x` or [`x`](#x)."""
     names = set()
     for line in lines:
-        m = re.match(r"^\|\s*`([^`]+)`", line)
-        if not m:
+        if not line.startswith("|"):
             continue
-        name = m.group(1)
-        if field_like and not re.match(r"^[a-z$][A-Za-z0-9_.$-]*$", name):
-            continue  # skip paths, event names, and other non-field cells
-        names.add(name)
+        first = line.split("|")[1]
+        if not re.match(r"^\s*\[?`", first):
+            continue  # first cell isn't a field name (e.g. prose like "Starts with `claude-`")
+        for name in re.findall(r"`([^`]+)`", first):
+            if field_like and not re.match(r"^[a-z$][A-Za-z0-9_.$-]*$", name):
+                continue  # skip paths, event names, and other non-field cells
+            names.add(name)
     return names
 
 

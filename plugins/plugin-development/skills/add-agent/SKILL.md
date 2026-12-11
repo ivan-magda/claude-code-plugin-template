@@ -41,7 +41,8 @@ Plugin agents IGNORE `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt
 ```markdown
 ---
 name: $0
-description: $1
+description: >-
+  $1
 tools: Read, Grep, Glob
 model: sonnet
 ---

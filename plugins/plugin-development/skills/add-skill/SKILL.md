@@ -26,6 +26,7 @@ Field reference: `${CLAUDE_PLUGIN_ROOT}/skills/plugin-authoring/schemas/skill-ag
 - Use kebab-case. Avoid control, zero-width, private-use and bidi characters, `<`, `>`, and blanks other than one space between words (https://code.claude.com/docs/en/skills#characters-a-skill-name-cant-hold).
 - If `skills/$0/` already exists, stop and ask whether to edit it instead.
 - If the plugin's manifest sets a `skills` key, the default `skills/` folder is still scanned (`skills` adds to it), so creating the skill there is fine.
+- If the plugin has a `SKILL.md` at its root and no `skills/` folder, that root skill loads only while neither `skills/` nor a `skills` key exists, so creating `skills/$0/` would make it disappear (https://code.claude.com/docs/en/plugins/components#skills). Before writing, ask which fix to apply: add `"skills": "."` to `plugin.json` (`"."` names the plugin root and adds to the default scan, so both load: https://code.claude.com/docs/en/plugins/manifest-reference#fields), or move the root skill into `skills/<its-name>/` with its supporting files.
 
 ## 3. Ask how it should be invoked
 
@@ -45,7 +46,8 @@ Start from the skill template and keep only the fields chosen:
 
 ```markdown
 ---
-description: $1
+description: >-
+  $1
 argument-hint: "[...]"              # only if it takes arguments
 disable-model-invocation: true      # only for actions
 ---

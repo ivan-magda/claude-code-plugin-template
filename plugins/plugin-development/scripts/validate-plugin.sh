@@ -15,6 +15,9 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 FILE_PATH=$(jq -r '.tool_input.file_path // empty' 2>/dev/null) || exit 0
 [ -n "$FILE_PATH" ] || exit 0
+# On Windows the path arrives with backslashes, even under Git Bash.
+# https://code.claude.com/docs/en/hooks#pretooluse-input
+FILE_PATH=${FILE_PATH//\\//}
 
 # Only react to files that affect how a plugin or marketplace loads.
 case "$FILE_PATH" in

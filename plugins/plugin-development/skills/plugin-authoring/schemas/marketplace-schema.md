@@ -270,7 +270,7 @@ With `"metadata": { "pluginRoot": "./plugins" }`, `"source": "formatter"` resolv
 - `url` must be `https://` and can't point at loopback, link-local, or cloud-metadata hosts. Plugin root at the top of the zip or one directory down.
 - `sha256`: 64 hex chars; a mismatched download is refused. Set it.
 - Limits: 256 MiB download, 120 s response, at most 5 redirects (all `https://`); extracted: 100,000 entries, 512 MiB per file, 1 GiB total, 50x compression ratio.
-- Authenticated downloads use entry `headers` / `headersHelper` (v2.1.238+; `headersHelper` needs `"strict": false`). Users are shown the `headersHelper` command and accept it on single-plugin installs and updates; bulk installs, dependency installs, and auto-update refuse it. ([How users accept a headersHelper command](https://code.claude.com/docs/en/plugins/host-marketplace#how-users-accept-a-headershelper-command))
+- Authenticated downloads use entry `headers` / `headersHelper` (v2.1.238+; `headersHelper` needs `"strict": false`). Users are shown the `headersHelper` command and accept it on single-plugin installs and updates from the `/plugin` plugin view, `claude plugin install`/`update`, or the VS Code Manage plugins dialog; bulk installs, dependency installs, and auto-update refuse it.  ([How users accept a headersHelper command](https://code.claude.com/docs/en/plugins/host-marketplace#how-users-accept-a-headershelper-command))
 
 ### command plugin source
 
@@ -284,7 +284,7 @@ With `"metadata": { "pluginRoot": "./plugins" }`, `"source": "formatter"` resolv
 - `timeout`: whole seconds, 1 to 600. Default 60.
 - `mode`: `copy` (default; copied into the cache, version is a hash of the files, max 256 MiB / 20,000 entries) or `link` (loaded in place through links; keep the directory in place, print a new path to signal new content, include `node_modules`, not supported on Windows).
 - Runs at install and update, and again once per session. The entry `version` is ignored; the version is derived from the command's output.
-- Users are asked to accept the command. Admins can turn command sources off with `disableCommandPluginSources`.
+- Users are asked to accept the command on single-plugin installs and updates, except that on v2.1.339+ a typed `/plugin install <plugin>@<marketplace>` (for a marketplace declared in user settings, a `--settings` file, or managed settings) or an install from a git address runs it without a prompt and shows it afterward ([How users accept a headersHelper command](https://code.claude.com/docs/en/plugins/host-marketplace#how-users-accept-a-headershelper-command)). Admins can turn command sources off with `disableCommandPluginSources`.
 
 ## Marketplace sources (where users add the marketplace from)
 

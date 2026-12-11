@@ -73,7 +73,7 @@ Relative-path plugins in a marketplace added from a local path also load in plac
 
 What to check here that `--plugin-dir` can't show: files referenced outside the plugin directory, entry/manifest name mismatches, and `dependencies`. [troubleshooting#files-the-plugin-references-outside-its-directory-arent-found](https://code.claude.com/docs/en/plugins/troubleshooting#files-the-plugin-references-outside-its-directory-arent-found)
 
-Clean up:
+Clean up only what the test added. Removing a marketplace uninstalls every plugin installed from it, and uninstalling deletes a plugin's saved options and data, so skip these if the marketplace or plugin was there before ([cli-reference#plugin-marketplace-remove](https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-remove)):
 
 ```bash
 claude plugin uninstall my-plugin@my-marketplace

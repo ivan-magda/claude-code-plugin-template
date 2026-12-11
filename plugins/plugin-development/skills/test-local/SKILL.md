@@ -51,7 +51,9 @@ It can be repeated for several plugins. The directory loads in place, so edits o
 
 2. Validate the marketplace: `claude plugin validate <marketplace-root>`.
 
-3. Give the user these commands (shell), or the `/plugin marketplace add` and `/plugin install` equivalents in a session:
+3. Record what already exists, so cleanup only undoes what this test adds: run `claude plugin marketplace list` and `claude plugin list`. Removing a marketplace uninstalls every plugin installed from it, and uninstalling deletes a plugin's saved options and data (https://code.claude.com/docs/en/plugins/cli-reference#plugin-marketplace-remove, https://code.claude.com/docs/en/plugins/cli-reference#what-an-uninstall-deletes-and-keeps).
+
+4. Give the user these commands (shell), or the `/plugin marketplace add` and `/plugin install` equivalents in a session. Skip each one that step 3 shows is already done:
 
    ```bash
    claude plugin marketplace add <marketplace-root>
@@ -85,7 +87,9 @@ Then in the session:
   /plugin                     check Installed and Errors
   /reload-plugins             after each edit
 
-Clean up (marketplace mode):
-  claude plugin uninstall <plugin-name>@<marketplace-name>
-  claude plugin marketplace remove <marketplace-name>
+Clean up (marketplace mode; list only what this test added in step 4):
+  claude plugin uninstall <plugin-name>@<marketplace-name>   # only if it wasn't installed before
+  claude plugin marketplace remove <marketplace-name>        # only if the marketplace wasn't added before
 ```
+
+If the marketplace or plugin existed before the test, leave it out of the cleanup list and say why.

@@ -33,7 +33,8 @@ Start from `${CLAUDE_PLUGIN_ROOT}/skills/plugin-authoring/templates/command-temp
 
 ```markdown
 ---
-description: $1
+description: >-
+  $1
 argument-hint: "[...]"              # only if it takes arguments
 disable-model-invocation: true      # if it has side effects
 ---

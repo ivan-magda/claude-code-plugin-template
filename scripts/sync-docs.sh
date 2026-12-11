@@ -12,7 +12,9 @@
 #     * mirrored pages that dropped out of https://code.claude.com/docs/llms.txt,
 #     * relevant pages in llms.txt that are neither mirrored nor listed as "skip".
 # - Writes a Markdown report to the given file (default: stdout) and, under
-#   GitHub Actions, sets the step output changed=true|false.
+#   GitHub Actions, sets the step outputs changed=true|false (anything to report)
+#   and attention=true|false (the manifest needs a human: failed, moved, unlisted,
+#   or new pages; these don't change docs/, so they can't open a pull request).
 
 set -uo pipefail
 
@@ -37,9 +39,8 @@ added=()
 failed=()
 moved=()
 
-while read -r kind a b; do
-  case "$kind" in ''|'#'*|skip) continue ;; esac
-  file="$kind"; path="$a"
+while read -r file path _; do
+  case "$file" in ''|'#'*|skip) continue ;; esac
   out="$TMP/page.md"
   if ! final=$(curl -fsSL --retry 3 --max-time 60 -o "$out" -w '%{url_effective}' "$BASE/$path.md"); then
     failed+=("$file ($BASE/$path)")
@@ -119,6 +120,11 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
     echo "changed=true" >> "$GITHUB_OUTPUT"
   else
     echo "changed=false" >> "$GITHUB_OUTPUT"
+  fi
+  if [ ${#failed[@]} -gt 0 ] || [ ${#moved[@]} -gt 0 ] || [ ${#unlisted[@]} -gt 0 ] || [ ${#new_pages[@]} -gt 0 ]; then
+    echo "attention=true" >> "$GITHUB_OUTPUT"
+  else
+    echo "attention=false" >> "$GITHUB_OUTPUT"
   fi
 fi
 exit 0

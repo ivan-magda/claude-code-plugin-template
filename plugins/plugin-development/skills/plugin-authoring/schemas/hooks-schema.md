@@ -545,14 +545,17 @@ A PostToolUse hook that exits 0 shows nothing in the transcript. Confirm it ran 
 input=$(cat)
 command=$(jq -er '.tool_input.command // ""' <<<"$input") || { echo "Blocked: can't read hook input" >&2; exit 2; }
 
-if [[ "$command" == rm* ]]; then
+# The `if` filter checks every subcommand, so `npm test && rm -rf x` reaches
+# this script too: look for rm as a word anywhere, not only at the start.
+re='(^|[;&|(`[:space:]])rm([[:space:]]|$)'
+if [[ $command =~ $re ]]; then
   echo "Blocked: rm commands are not allowed" >&2
   exit 2   # blocks the call; stderr goes to Claude
 fi
 exit 0     # no decision: normal permission flow applies
 ```
 
-Adapted from [hooks#exit-code-2](https://code.claude.com/docs/en/hooks#exit-code-2). For a policy hook, add `"onFailure": "block"` so a missing script or crash doesn't let everything through.
+Adapted from [hooks#exit-code-2](https://code.claude.com/docs/en/hooks#exit-code-2). For a policy hook, add `"onFailure": "block"` so a missing script or crash doesn't let everything through. Bash matching in hooks is best-effort; for a hard ban, a `Bash(rm *)` deny rule in permission settings is the documented tool ([hooks#how-if-patterns-match-bash-commands](https://code.claude.com/docs/en/hooks#how-if-patterns-match-bash-commands)).
 
 ### Install dependencies into the data directory
 

@@ -108,6 +108,8 @@ The mirror updates itself. Every Monday the [Sync docs mirror](../.github/workfl
 
 Image URLs whose CDN hash changes on every docs deploy don't count as changes, so a quiet week produces no pull request.
 
+Failed, moved, unlisted, or new pages don't change `docs/` by themselves, so they can't open a pull request. When any appear, the run fails (GitHub emails the failure) and the report is in the run summary: update `scripts/docs-pages.txt` accordingly. Fix the skill in a separate pull request rather than on `automation/docs-sync`, because the next sync regenerates that branch.
+
 Which pages are mirrored is set in [`scripts/docs-pages.txt`](../scripts/docs-pages.txt): one line per page (`<file> <url path>`), plus `skip <url path>` lines for relevant pages left out on purpose. To refresh by hand, run:
 
 ```bash

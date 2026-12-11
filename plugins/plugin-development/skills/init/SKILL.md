@@ -25,7 +25,7 @@ If a hard rule fails, explain why and ask for another name.
 
 - If the current directory has `.claude-plugin/marketplace.json`, create the plugin at `plugins/$0/` (or under the directory in `metadata.pluginRoot`, if set) and offer to add a marketplace entry in step 5.
 - Otherwise create it at `./$0/`.
-- If the target exists and already has `.claude-plugin/plugin.json`, stop and say so.
+- If the target directory already exists and isn't empty, stop and say so. A directory without `plugin.json` can still be a working plugin (the manifest is optional), and scaffolding would overwrite its files. Suggest `/plugin-development:add-skill` and the other `add-*` skills for an existing plugin.
 
 For a personal plugin outside any project, mention the official alternative instead: `claude plugin init $0 [--with skills hooks ...]` scaffolds it at `~/.claude/skills/$0/`, where it loads as `$0@skills-dir` (https://code.claude.com/docs/en/plugins/cli-reference#plugin-init).
 

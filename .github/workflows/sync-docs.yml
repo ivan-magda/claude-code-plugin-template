@@ -1,8 +1,10 @@
 name: Sync docs mirror
 
 # Weekly: refresh docs/ from code.claude.com, check the plugin-authoring skill
-# against the new pages, and open (or update) one pull request when anything
-# changed. Nothing to do otherwise.
+# against the new pages, and open (or update) one pull request when pages
+# changed. The report also goes to the run summary, and the run fails when
+# scripts/docs-pages.txt needs a human (failed, moved, unlisted, or new pages),
+# since those don't change docs/ and so can't open a pull request on their own.
 
 on:
   schedule:
@@ -55,10 +57,14 @@ jobs:
             if [ "$status" = ok ]; then
               echo "The skill still covers every listed event and field, and its doc links resolve. Review the page diffs for behavior changes, then merge."
             else
-              echo "**The skill needs an update:** the docs added names it doesn't cover, or headings it links to changed. Update the files named above in this PR before merging."
+              echo "**The skill needs an update:** the docs added names it doesn't cover, or headings it links to changed. Fix the files named above in a separate pull request: the next weekly sync regenerates this branch and drops commits pushed to it."
             fi
           } >> "$RUNNER_TEMP/report.md"
           echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the report to the run summary
+        if: always() && steps.sync.outputs.changed == 'true'
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the pull request
         if: steps.sync.outputs.changed == 'true'
@@ -70,3 +76,9 @@ jobs:
           commit-message: 'docs: sync mirror with code.claude.com'
           title: "${{ steps.checks.outputs.status == 'ok' && 'docs: sync mirror with code.claude.com' || 'docs: sync mirror with code.claude.com (skill needs update)' }}"
           body-path: ${{ runner.temp }}/report.md
+
+      - name: Fail when the page list needs attention
+        if: steps.sync.outputs.attention == 'true'
+        run: |
+          echo "::error::scripts/docs-pages.txt needs an update: see the run summary for failed, moved, unlisted, or new pages."
+          exit 1
