@@ -1,98 +1,123 @@
-# Claude Code Plugin System Documentation
+# Claude Code docs mirror
 
-This directory contains comprehensive documentation for the Claude Code plugin system - the complete guide to extending Claude Code with custom functionality. Each guide serves a specific purpose for plugin development, management, and usage.
+Verbatim copies of the official Claude Code documentation pages that matter for building plugins, fetched from https://code.claude.com/docs/en/ on **2026-12-11**. The official site is the source of truth; these copies exist so the `plugin-development` toolkit and its reviewers can check claims offline and diff changes between refreshes.
 
-## Documentation Overview
+Each file `docs/<path>.md` is the page `https://code.claude.com/docs/en/<path>`, except three files that keep their older names:
 
-### Core Features & Usage
+| File | Current page | Why |
+| :- | :- | :- |
+| `plugins.md` | `plugins/overview` | The old `/plugins` URL now redirects there |
+| `plugins-reference.md` | `plugins/manifest-reference` | The old `/plugins-reference` URL now redirects there |
+| `plugin-marketplaces.md` | `plugins/create-marketplace` | The old `/plugin-marketplaces` URL now redirects there |
 
-**📋 [hooks.md](hooks.md)** - **Hook System Reference**<br>
-Complete technical reference for implementing hooks in Claude Code. Read this when you need to:
-- Configure event-driven automation
-- Set up pre/post tool execution workflows
-- Implement custom validation or processing
-- Debug hook-related issues
+The old `slash-commands` page is no longer mirrored: custom commands were merged into skills, and its URL now redirects to `skills` (see `skills.md`). Built-in commands are in `commands.md`.
 
-**⚙️ [settings.md](settings.md)** - **Configuration Guide**<br>
-Comprehensive guide to Claude Code configuration options. Read this when you need to:
-- Configure global or project settings
-- Set up permissions and access controls
-- Manage environment variables
-- Configure subagents and plugins
+Links inside the pages point to the official site.
 
-**💬 [slash-commands.md](slash-commands.md)** - **Command Reference**<br>
-Complete guide to slash commands for controlling Claude Code behavior. Read this when you need to:
-- Learn built-in command functionality
-- Create custom slash commands
-- Work with plugin commands
-- Use the SlashCommand tool programmatically
+## Index
 
-### Advanced Features
+### Plugins: build and structure
 
-**🎯 [skills.md](skills.md)** - **Agent Skills Guide**<br>
-Guide for creating and managing Agent Skills to extend Claude's capabilities. Read this when you need to:
-- Build modular capabilities for Claude
-- Create reusable expertise packages
-- Share team workflows and conventions
-- Package complex functionality with scripts
+| File | Page | Source |
+| :- | :- | :- |
+| [plugins.md](plugins.md) | Plugins overview | [plugins/overview](https://code.claude.com/docs/en/plugins/overview) (legacy name) |
+| [plugins/create.md](plugins/create.md) | Create a Claude Code plugin | [plugins/create](https://code.claude.com/docs/en/plugins/create) |
+| [plugins/components.md](plugins/components.md) | Add components to a plugin | [plugins/components](https://code.claude.com/docs/en/plugins/components) |
+| [plugins-reference.md](plugins-reference.md) | Plugin manifest reference | [plugins/manifest-reference](https://code.claude.com/docs/en/plugins/manifest-reference) (legacy name) |
+| [plugins/loading.md](plugins/loading.md) | Plugin loading reference | [plugins/loading](https://code.claude.com/docs/en/plugins/loading) |
+| [plugins/dependencies.md](plugins/dependencies.md) | Plugin dependencies | [plugins/dependencies](https://code.claude.com/docs/en/plugins/dependencies) |
+| [plugins/code-intelligence.md](plugins/code-intelligence.md) | Code intelligence plugins | [plugins/code-intelligence](https://code.claude.com/docs/en/plugins/code-intelligence) |
+| [plugin-evals.md](plugin-evals.md) | Test plugins with evals | [plugin-evals](https://code.claude.com/docs/en/plugin-evals) |
+| [plugins/troubleshooting.md](plugins/troubleshooting.md) | Troubleshoot plugins | [plugins/troubleshooting](https://code.claude.com/docs/en/plugins/troubleshooting) |
 
-**🧠 [sub-agents.md](sub-agents.md)** - **Subagent System**<br>
-Guide for creating specialized AI subagents for task-specific workflows. Read this when you need to:
-- Build specialized AI assistants
-- Implement task delegation patterns
-- Create domain-specific expertise
-- Manage multi-agent workflows
+### Plugins: marketplaces and distribution
 
-### Plugin System
+| File | Page | Source |
+| :- | :- | :- |
+| [plugin-marketplaces.md](plugin-marketplaces.md) | Create a marketplace | [plugins/create-marketplace](https://code.claude.com/docs/en/plugins/create-marketplace) (legacy name) |
+| [plugins/marketplace-reference.md](plugins/marketplace-reference.md) | Marketplace reference | [plugins/marketplace-reference](https://code.claude.com/docs/en/plugins/marketplace-reference) |
+| [plugins/host-marketplace.md](plugins/host-marketplace.md) | Host and maintain a marketplace | [plugins/host-marketplace](https://code.claude.com/docs/en/plugins/host-marketplace) |
+| [plugins/publish.md](plugins/publish.md) | Publish and distribute a plugin | [plugins/publish](https://code.claude.com/docs/en/plugins/publish) |
+| [plugins/install.md](plugins/install.md) | Install and manage plugins | [plugins/install](https://code.claude.com/docs/en/plugins/install) |
+| [plugins/cli-reference.md](plugins/cli-reference.md) | Plugin commands reference | [plugins/cli-reference](https://code.claude.com/docs/en/plugins/cli-reference) |
+| [plugins/security.md](plugins/security.md) | Plugin security and trust | [plugins/security](https://code.claude.com/docs/en/plugins/security) |
+| [plugins/org.md](plugins/org.md) | Manage Claude Code plugins for your organization | [plugins/org](https://code.claude.com/docs/en/plugins/org) |
+| [plugins/anthropic-marketplaces.md](plugins/anthropic-marketplaces.md) | Anthropic's marketplaces | [plugins/anthropic-marketplaces](https://code.claude.com/docs/en/plugins/anthropic-marketplaces) |
+| [plugins/measure.md](plugins/measure.md) | Measure plugin cost and usage | [plugins/measure](https://code.claude.com/docs/en/plugins/measure) |
+| [plugins/cli-hints.md](plugins/cli-hints.md) | Recommend your plugin from your CLI | [plugins/cli-hints](https://code.claude.com/docs/en/plugins/cli-hints) |
+| [plugins/relevance.md](plugins/relevance.md) | Recommend plugins for your org | [plugins/relevance](https://code.claude.com/docs/en/plugins/relevance) |
 
-**🔧 [plugins.md](plugins.md)** - **Plugin Development**<br>
-Hands-on guide for extending Claude Code with custom functionality. Read this when you need to:
-- Create your first plugin
-- Install and manage plugins
-- Develop complex plugin features
-- Test and share plugins
+### Mods (JavaScript hooks modules)
 
-**📦 [plugins-reference.md](plugins-reference.md)** - **Plugin Technical Reference**<br>
-Complete technical specifications for the plugin system. Read this when you need to:
-- Understand plugin architecture details
-- Implement advanced plugin components
-- Work with plugin manifests and schemas
-- Debug plugin issues
+| File | Page | Source |
+| :- | :- | :- |
+| [plugins/mods/overview.md](plugins/mods/overview.md) | Mods overview | [plugins/mods/overview](https://code.claude.com/docs/en/plugins/mods/overview) |
+| [plugins/mods/create.md](plugins/mods/create.md) | Create a mod | [plugins/mods/create](https://code.claude.com/docs/en/plugins/mods/create) |
+| [plugins/mods/reference.md](plugins/mods/reference.md) | Mods reference | [plugins/mods/reference](https://code.claude.com/docs/en/plugins/mods/reference) |
+| [plugins/mods/events.md](plugins/mods/events.md) | React to events with a mod | [plugins/mods/events](https://code.claude.com/docs/en/plugins/mods/events) |
+| [plugins/mods/interface.md](plugins/mods/interface.md) | Draw in the interface with a mod | [plugins/mods/interface](https://code.claude.com/docs/en/plugins/mods/interface) |
+| [plugins/mods/api.md](plugins/mods/api.md) | Use the mods API | [plugins/mods/api](https://code.claude.com/docs/en/plugins/mods/api) |
+| [plugins/mods/test.md](plugins/mods/test.md) | Test a mod | [plugins/mods/test](https://code.claude.com/docs/en/plugins/mods/test) |
+| [plugins/mods/troubleshoot.md](plugins/mods/troubleshoot.md) | Troubleshoot a mod | [plugins/mods/troubleshoot](https://code.claude.com/docs/en/plugins/mods/troubleshoot) |
 
-**🏪 [plugin-marketplaces.md](plugin-marketplaces.md)** - **Marketplace Management**<br>
-Guide for creating and managing plugin distribution systems. Read this when you need to:
-- Set up team plugin distribution
-- Create marketplace repositories
-- Manage plugin versions and updates
-- Host community plugin collections
+### Skills, commands, subagents, workflows
 
-## Getting Started
+| File | Page | Source |
+| :- | :- | :- |
+| [skills.md](skills.md) | Extend Claude with skills | [skills](https://code.claude.com/docs/en/skills) |
+| [commands.md](commands.md) | Commands | [commands](https://code.claude.com/docs/en/commands) |
+| [sub-agents.md](sub-agents.md) | Create custom subagents | [sub-agents](https://code.claude.com/docs/en/sub-agents) |
+| [workflows.md](workflows.md) | Orchestrate subagents at scale with dynamic workflows | [workflows](https://code.claude.com/docs/en/workflows) |
+| [output-styles.md](output-styles.md) | Output styles | [output-styles](https://code.claude.com/docs/en/output-styles) |
 
-**New to Claude Code plugins?** Start with:
-1. [plugins.md](plugins.md) - Plugin quickstart tutorial
-2. [settings.md](settings.md) - Plugin configuration
-3. [slash-commands.md](slash-commands.md) - Plugin commands
+### Hooks
 
-**Want to develop plugins?** Read:
-1. [plugins.md](plugins.md) - Plugin development basics
-2. [plugins-reference.md](plugins-reference.md) - Technical specifications
-3. [plugin-marketplaces.md](plugin-marketplaces.md) - Distribution
+| File | Page | Source |
+| :- | :- | :- |
+| [hooks.md](hooks.md) | Hooks reference | [hooks](https://code.claude.com/docs/en/hooks) |
+| [hooks-guide.md](hooks-guide.md) | Automate actions with hooks | [hooks-guide](https://code.claude.com/docs/en/hooks-guide) |
 
-**Need automation?** Check:
-1. [hooks.md](hooks.md) - Event-driven workflows
-2. [sub-agents.md](sub-agents.md) - Task delegation
-3. [plugin-marketplaces.md](plugin-marketplaces.md) - Team distribution
+### MCP and other integrations
 
-## Contributing
+| File | Page | Source |
+| :- | :- | :- |
+| [mcp.md](mcp.md) | Connect Claude Code to tools via MCP | [mcp](https://code.claude.com/docs/en/mcp) |
+| [channels-reference.md](channels-reference.md) | Channels reference | [channels-reference](https://code.claude.com/docs/en/channels-reference) |
+| [statusline.md](statusline.md) | Customize your status line | [statusline](https://code.claude.com/docs/en/statusline) |
+| [agent-sdk/plugins.md](agent-sdk/plugins.md) | Plugins in the SDK | [agent-sdk/plugins](https://code.claude.com/docs/en/agent-sdk/plugins) |
 
-When adding new documentation:
-- Follow existing file naming conventions (`kebab-case.md`)
-- Include practical examples and code snippets
-- Cross-reference related documentation
-- Update this README when adding new files
+### Settings, permissions, tools
 
-## See Also
+| File | Page | Source |
+| :- | :- | :- |
+| [settings.md](settings.md) | Settings files and precedence | [settings](https://code.claude.com/docs/en/settings) |
+| [settings-reference.md](settings-reference.md) | All settings | [settings-reference](https://code.claude.com/docs/en/settings-reference) |
+| [permissions.md](permissions.md) | Configure permissions | [permissions](https://code.claude.com/docs/en/permissions) |
+| [permission-modes.md](permission-modes.md) | Choose a permission mode | [permission-modes](https://code.claude.com/docs/en/permission-modes) |
+| [env-vars.md](env-vars.md) | Environment variables | [env-vars](https://code.claude.com/docs/en/env-vars) |
+| [tools-reference.md](tools-reference.md) | Tools reference | [tools-reference](https://code.claude.com/docs/en/tools-reference) |
+| [claude-directory.md](claude-directory.md) | Explore the .claude directory | [claude-directory](https://code.claude.com/docs/en/claude-directory) |
+## Refresh
 
-- [Claude Code Main Documentation](/) - Complete Claude Code documentation
-- [Plugin Development Examples](https://github.com/anthropics/claude-plugins-community) - Community plugin examples
-- [Claude Code GitHub](https://github.com/anthropics/claude-code) - Source code and issues
+Every page is available as Markdown at its URL plus `.md`. The full page list is in https://code.claude.com/docs/llms.txt. To refresh one page (run from `docs/`):
+
+```bash
+curl -fsSL -o plugins/components.md https://code.claude.com/docs/en/plugins/components.md
+```
+
+To refresh everything, loop over the table above, remembering the three legacy names:
+
+```bash
+cd docs
+for f in $(find . -name '*.md' ! -name README.md | sed 's|^\./||; s|\.md$||'); do
+  case "$f" in
+    plugins)             url=plugins/overview ;;
+    plugins-reference)   url=plugins/manifest-reference ;;
+    plugin-marketplaces) url=plugins/create-marketplace ;;
+    *)                   url=$f ;;
+  esac
+  curl -fsSL -o "$f.md" "https://code.claude.com/docs/en/$url.md" || echo "failed: $f"
+done
+```
+
+Then review `git diff docs/` and update the `plugin-development` skill where the docs changed (see `plugins/plugin-development/skills/plugin-authoring/testing-plugin-authoring.md`). When you add a page, add it to the index above.
