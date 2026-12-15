@@ -417,6 +417,8 @@ Source: [hooks#decision-control](https://code.claude.com/docs/en/hooks#decision-
 | `updatedInput` | Replaces the **entire** tool input, so include unchanged fields. Permission rules are evaluated against the returned input. With `"allow"` it auto-approves; with `"ask"` the user sees the modified input; **ignored for `"defer"`**. Without a `permissionDecision` in auto mode, the changed call can be denied |
 | `additionalContext` | Added next to the tool result |
 
+In Claude Code v2.1.345 and later, auto mode ignores `allow` from a `PreToolUse` or `PermissionRequest` hook defined in a skill, command, or subagent. `deny` still works. `AskUserQuestion` and `ExitPlanMode` still accept `allow` with `updatedInput`.
+
 - Several PreToolUse hooks: precedence is **`deny` > `defer` > `ask` > `allow`**. If more than one returns `updatedInput`, they aren't merged and there's no guarantee which wins. ([hooks-guide#combine-results-from-multiple-hooks](https://code.claude.com/docs/en/hooks-guide#combine-results-from-multiple-hooks), [hooks-guide#limitations](https://code.claude.com/docs/en/hooks-guide#limitations))
 - Exit 2 routes like `"deny"`, with stderr as the reason.
 - The top-level `decision`/`reason` fields are deprecated for PreToolUse. `"approve"` maps to `"allow"` and `"block"` to `"deny"`.
