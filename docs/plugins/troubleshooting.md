@@ -116,8 +116,6 @@ The official marketplace isn't registered on this machine yet. Claude Code norma
 * When `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL` is set
 * After a failed attempt that's waiting to retry
 
-The `claude plugin` shell commands never register it for you.
-
 Add it, then retry the install:
 
 ```text theme={null}
