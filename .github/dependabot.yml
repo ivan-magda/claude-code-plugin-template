@@ -8,3 +8,14 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+    # Let new releases settle for three weeks; security updates skip the cooldown.
+    cooldown:
+      default-days: 21
+    # One pull request for all version updates and one for security updates.
+    groups:
+      actions:
+        patterns: ["*"]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
