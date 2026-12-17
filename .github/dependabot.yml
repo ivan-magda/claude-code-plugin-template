@@ -5,6 +5,8 @@ version: 2
 updates:
   # Enable version updates for GitHub Actions
   - package-ecosystem: "github-actions"
+    assignees:
+      - "ivan-magda"
     directory: "/"
     schedule:
       interval: "weekly"
