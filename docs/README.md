@@ -1,6 +1,6 @@
 # Claude Code docs mirror
 
-Verbatim copies of the official Claude Code documentation pages that matter for building plugins, fetched from https://code.claude.com/docs/en/ on **2026-12-15**. The official site is the source of truth; these copies exist so the `plugin-development` toolkit and its reviewers can check claims offline and diff changes between refreshes.
+Verbatim copies of the official Claude Code documentation pages that matter for building plugins, fetched from https://code.claude.com/docs/en/ on **2026-12-21**. The official site is the source of truth; these copies exist so the `plugin-development` toolkit and its reviewers can check claims offline and diff changes between refreshes.
 
 Each file `docs/<path>.md` is the page `https://code.claude.com/docs/en/<path>`, except three files that keep their older names:
 
