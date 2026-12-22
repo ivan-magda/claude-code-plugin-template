@@ -153,7 +153,7 @@ claude --dangerously-load-development-channels server:webhook
 
 Before the session opens, answer these dialogs, which appear in this order:
 
-* **Folder trust**: appears when you haven't [trusted this folder](https://code.claude.com/docs/en/permissions.md#project-allow-rules-and-workspace-trust) or one above it. Select the option that starts with **Yes, I trust this folder**.
+* **Folder trust**: appears when you haven't [trusted this folder](https://code.claude.com/docs/en/permissions.md#project-allow-rules-and-workspace-trust) or one above it. Select the option that starts with **Yes**.
 * **Project server consent**: appears the first time you start a session after adding the server to a project-level `.mcp.json` file. The dialog reports "New MCP server found in this project: webhook". Select **Use this MCP server**.
 * **Development channels warning**: lists the development channels you're loading. Select **I am using this for local development** to continue, or **Exit** to quit.
 
@@ -186,8 +186,6 @@ If the event doesn't arrive, the diagnosis depends on what `curl` returned:
 * **`curl` succeeds but nothing reaches Claude**: run `/mcp` in your session to check the server's status. A `failed` status usually means a dependency or import error in your server file. To see the stderr trace, restart with `claude --debug --dangerously-load-development-channels server:webhook` and check the debug log at `~/.claude/debug/<session-id>.txt`.
 * **`curl` fails with "connection refused"**: the port is either not bound yet or a stale process from an earlier run is holding it. `lsof -i :<port>` shows what's listening; `kill` the stale process before restarting your session.
 * **`curl` prints `forbidden`**: the server accepts only a `Host` of `localhost` or `127.0.0.1` and no `Origin` header. Send the request to `localhost` on your port, with no `Origin` header.
-
-The [fakechat server](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/fakechat) extends this pattern with a web UI, file attachments, and a reply tool for two-way chat.
 
 ## Test during the research preview
 
@@ -436,8 +434,6 @@ Bun.serve({
   },
 })
 ```
-
-The [fakechat server](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/fakechat) shows a more complete example with file attachments and message editing.
 
 ## Gate inbound messages
 

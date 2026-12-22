@@ -190,13 +190,15 @@ If the failure line continues with `"formatter" was not uninstalled:` and names 
 
 #### What an uninstall deletes and keeps
 
-When you uninstall a plugin from the last scope it's installed at, Claude Code also deletes the plugin's stored [options and secrets](https://code.claude.com/docs/en/plugins/manifest-reference.md#user-configuration) and its data directory, `~/.claude/plugins/data/<id>/`. Some or all of them can stay, such as in these cases:
+If you uninstall a plugin that's still installed at another [scope](https://code.claude.com/docs/en/plugins/install.md#choose-an-install-scope) or in another project, Claude Code keeps the plugin's stored [options and secrets](https://code.claude.com/docs/en/plugins/manifest-reference.md#user-configuration) and data directory, `~/.claude/plugins/data/<id>/`. With `--json`, you see `keptData: false` both when Claude Code deletes the directory and when another installation is the only reason it remains.
 
-* With `--keep-data`, the data directory stays
-* When another installed plugin uses the same folder, such as one whose ID differs from this one only in letter case, the data directory stays
+When you uninstall the plugin's only remaining installation, Claude Code deletes the options, secrets, and data directory. Some or all of them can still remain, for example:
+
+* If you pass `--keep-data`, or select the **Yes, uninstall and keep its data** option when `/plugin` asks about the data, the data directory remains
+* When another installed plugin uses the same folder, such as one whose ID differs from this one only in letter case, the data directory remains
 * When Claude Code can't read the list of installed plugins back after it removes the plugin from that scope, the options, secrets, and data directory all stay, because the plugin may still be installed at another scope. The uninstall still succeeds. The message lists what stayed and how to delete it, and with `--json` the result carries `savedKept: "install_records_unreadable"`
 
-With `--json`, `keptData` reports whether the directory stayed, and `/plugin` shows `· data preserved` when it did. For a directory that stays without `--keep-data`, this reporting requires Claude Code v2.1.281 or later. The `savedKept` field requires Claude Code v2.1.282 or later.
+In these cases, you see `keptData: true` with `--json`, or `· data preserved` if `/plugin` asked about the data. Unless you chose to keep the data, `keptData: true` and `· data preserved` require Claude Code v2.1.281 or later. The `savedKept` field requires Claude Code v2.1.282 or later.
 
 When Claude Code deletes the options and secrets, it also deletes the files that v2.1.326 or later extracted into `~/.claude/plugins/mcpb/` from the plugin's [MCP bundles](https://code.claude.com/docs/en/plugins/components.md#include-a-packaged-mcpb-server). It keeps them while another plugin uses an identical bundle. Any extracted files you still find there are [cleaned up automatically](https://code.claude.com/docs/en/claude-directory.md#cleaned-up-automatically) once no session has used them for the `cleanupPeriodDays` period.
 
@@ -317,7 +319,7 @@ claude plugin list [options]
 | Flag | Description |
 | :- | :- |
 | `--json` | Print the list as JSON |
-| `--available` | Also list plugins your marketplaces offer that you haven't installed. Has no effect without `--json` |
+| `--available` | Also list marketplace plugins that aren't installed, or are installed only for other projects. Has no effect without `--json` |
 | `--data-size [plugin]` | Measure each installed plugin's [saved data directory](#what-an-uninstall-deletes-and-keeps), or only the named plugin's, given as `name@marketplace`. Has no effect without `--json`. If the name has no install record, the command prints `--data-size names a plugin that is not installed` and exits `1` instead of printing the list. Requires Claude Code v2.1.285 or later |
 
 Claude Code groups the human-readable output by how each plugin loads:
@@ -349,7 +351,7 @@ With `--json`, Claude Code prints an array with one object per installation. Eac
 | `mcpServerNamespace` | string | The `<plugin-name>` part of each [`plugin:<plugin-name>:<server-name>` server name](https://code.claude.com/docs/en/mcp#plugin-provided-mcp-servers). Present with the `mcpServers` field. Requires Claude Code v2.1.335 or later |
 | `errors` | array of strings | Load errors |
 | `notes` | array of strings | Warnings that aren't load errors, such as authoring issues or [packages that aren't installed](https://code.claude.com/docs/en/plugins/loading.md#when-the-dependency-install-fails-or-is-skipped) |
-| `errorDetails` | array of objects | One object per `errors` entry, giving its diagnostic `type` and the names it refers to, such as the plugin, marketplace, server, or file. Requires Claude Code v2.1.268 or later |
+| `errorDetails` | array of objects | One object per `errors` entry, giving its diagnostic `type` and the names it refers to, such as the plugin, marketplace, server, or file. Requires Claude Code v2.1.268 or later. From v2.1.349, the `cause` field on some objects names what went wrong, such as `not-enabled` or `not-cached` |
 | `noteDetails` | array of objects | The same detail objects for each `notes` entry. Requires Claude Code v2.1.268 or later |
 | `hasUserConfig` | boolean | Present and `true` when the plugin loaded and its manifest declares [`userConfig` options](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration). Absent for a plugin that failed to load, whatever its manifest declares. Requires Claude Code v2.1.285 or later |
 | `requiredByOrganization` | boolean | Present and `true` for a synced plugin that [your organization requires](https://code.claude.com/docs/en/plugins/loading.md#control-which-synced-plugins-load). Requires Claude Code v2.1.335 or later |
@@ -357,7 +359,7 @@ With `--json`, Claude Code prints an array with one object per installation. Eac
 | `dataDirSize` | object | With `--data-size`, the size of the plugin's [saved data directory](#what-an-uninstall-deletes-and-keeps) as `bytes` and `human`; absent when the directory is missing or empty. Marketplace installs only. Requires Claude Code v2.1.285 or later |
 | `dataDirUnreadable` | boolean | With `--data-size`, `true` when the saved data directory exists but couldn't be measured. Marketplace installs only. Requires Claude Code v2.1.285 or later |
 
-With `--json --available`, Claude Code prints one object instead of an array. Its `installed` field holds the array of installed-plugin objects, and its `available` field holds one object per uninstalled marketplace plugin with the fields below.
+With `--json --available`, Claude Code prints one object instead of an array. The object's `installed` field contains the array of installed-plugin objects. The `available` field contains one object per marketplace plugin that isn't installed, or is installed only for other projects. Each object in `available` has the fields below.
 
 | Field | Type | Description |
 | :- | :- | :- |
@@ -368,6 +370,8 @@ With `--json --available`, Claude Code prints one object instead of an array. It
 | `description` | string | The entry's description, when it has one |
 | `version` | string | The entry's version, when it declares one |
 | `installCount` | number | Install count, when Claude Code has one for the plugin |
+| `onlyInOtherProjects` | boolean | Present and `true` when the plugin is installed only for other projects. Requires Claude Code v2.1.349 or later |
+| `notInSettings` | boolean | Present whenever `onlyInOtherProjects` is present. The value is `true` when no settings that apply in this project turn the plugin on or off, otherwise `false`. Requires Claude Code v2.1.349 or later |
 
 ### plugin details
 
@@ -390,6 +394,7 @@ claude plugin details formatter
 Claude Code prints the plugin's name, version, description, and source, then these sections:
 
 * **`Component inventory`**: the plugin's skills, agents, hooks, MCP servers, and LSP servers
+* **`Permissions`**: tools that skills and commands pre-approve, shell commands they run, and hook commands. Requires Claude Code v2.1.349 or later and [feature-flag fetching](https://code.claude.com/docs/en/env-vars.md#features-that-need-feature-flag-fetching)
 * **`Projected token cost`**: the always-on tokens the plugin adds to every session
 * **`Per-component (rounded)`**: always-on and on-invoke estimates for each skill, agent, and command. Omitted when the plugin has none
 
@@ -502,6 +507,7 @@ The optional `target` defaults to the current directory and takes any of these f
 * A single `prompt.md` or `case.yaml` file
 * An installed plugin as `name` or `name@marketplace`
 * `name@skills-dir`
+* `name@inline`, for a plugin folder that you [load with `--plugin-dir`](https://code.claude.com/docs/en/plugin-evals#choose-what-to-evaluate). Requires Claude Code v2.1.349 or later.
 
 Put the target before `--tag`, `--allow-tools`, [`--disallow-tools`](https://code.claude.com/docs/en/plugin-evals#disallow-tools), and `--json`. A target written after one of them can be read as a tag, a tool name, or the JSON output path.
 
@@ -529,7 +535,7 @@ The exit code reports how the run ended. To act on it in a pipeline, see [Run ev
 | Exit code | Meaning |
 | :- | :- |
 | `0` | The suite passed: every case meets the threshold and nothing else failed the run |
-| `1` | A failing case, a load error, an untrusted plugin directory, a run that [ended on an API error](https://code.claude.com/docs/en/plugin-evals.md#runs-ended-on-an-api-error), or another cause listed under [Run evals in CI](https://code.claude.com/docs/en/plugin-evals.md#run-evals-in-ci) |
+| `1` | A failing case, a load error, an untrusted plugin directory, a run that [ended on an API error](https://code.claude.com/docs/en/plugin-evals.md#runs-ended-on-an-api-error), or another failure |
 | `2` | A partial run |
 | `130` | Interrupted |
 | `143` | Terminated |
@@ -880,7 +886,7 @@ Claude Code prints `Successfully updated marketplace: your-marketplace`. When yo
 
 Inside an interactive session, `/plugin` opens the plugin panel. Each subcommand opens the panel on a tab, runs an action there, or prints a result inline. `/plugins` and `/marketplace` are aliases for `/plugin`.
 
-You can run these commands only in an interactive terminal session. In a non-interactive run such as `claude -p`, Claude Code replies that `/plugin` isn't available in this environment.
+You can run these commands only in an interactive terminal session. In a `claude -p` run, Claude Code replies that `/plugin` isn't available in this environment.
 
 For which surfaces have `/plugin`, how to install without it, and what each panel tab shows, see [Install and manage plugins](https://code.claude.com/docs/en/plugins/install.md).
 
@@ -893,6 +899,7 @@ The table below lists the session forms. The shell subcommands `init`, `update`,
 | `/plugin` | | Opens the panel on the **Discover** tab |
 | `/plugin help` | | Prints the list of `/plugin` subcommands inline. Requires Claude Code v2.1.337 or later |
 | `/plugin list [--enabled\|--disabled]` | `ls` | Prints your marketplace-installed plugins inline, with version, scope, and status. A filter flag shows only that state. A plugin whose enable state hasn't been applied yet is marked `run /reload-plugins to apply` |
+| `/plugin errors` | | Opens the **Errors** tab, in sessions where [`/notifications`](https://code.claude.com/docs/en/commands#all-commands) is available. Anywhere else it opens the panel on the **Discover** tab |
 | `/plugin install` | `i` | Opens the **Discover** tab |
 | `/plugin install <plugin>` | `i` | With `name` alone, opens the plugin's details in the **Discover** tab. If you type `name@marketplace`, the plugin [installs at user scope](https://code.claude.com/docs/en/plugins/install.md#install-a-plugin) on v2.1.339 or later |
 | `/plugin install <git address>` | `i` | Installs the repository's plugin at user scope when you [type the command](https://code.claude.com/docs/en/plugins/install.md#install-from-a-git-address). With several plugins in the repository, lists their names instead. If you pass a path, you see [`Marketplace "<name>" not found`](https://code.claude.com/docs/en/plugins/troubleshooting#marketplace-not-found). Requires Claude Code v2.1.337 or later |
@@ -903,7 +910,7 @@ The table below lists the session forms. The shell subcommands `init`, `update`,
 | `/plugin disable <plugin>` | | Opens the plugin on the **Installed** or **Built-in** tab and disables it |
 | `/plugin uninstall <plugin>` | | Opens the **Installed** tab at the plugin and uninstalls it |
 | `/plugin configure <plugin>` | `config` | Opens the plugin's [`userConfig`](https://code.claude.com/docs/en/plugins/manifest-reference) dialog, or reports that the plugin declares none |
-| `/plugin validate <path>` | | Prints the same report as `claude plugin validate`, inline |
+| `/plugin validate <path>` | | Prints the validation result inline |
 | `/plugin tag [path] [--push] [--dry-run] [--force]` | | Creates the release tag as `claude plugin tag` does. Accepts `--push`, `--dry-run`, and `--force` or `-f`; with any other flag or an extra argument, Claude Code prints usage instead |
 | `/plugin marketplace` | `market` | Does nothing visible. Pass `add`, `list`, `update`, or `remove` |
 | `/plugin marketplace add [source]` | `market add` | With a source, adds it and reports the result. Without one, opens the **Add marketplace** input |
