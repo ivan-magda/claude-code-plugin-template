@@ -704,8 +704,8 @@ When memory is enabled:
 ##### Persistent memory tips
 
 * `project` is the recommended default scope. It makes subagent knowledge shareable via version control.
-* Ask the subagent to consult its memory before starting work: "Review this PR, and check your memory for patterns you've seen before."
-* Ask the subagent to update its memory after completing a task: "Now that you're done, save what you learned to your memory."
+* [@-mention the subagent](#invoke-subagents-explicitly) and ask it to consult its memory before starting work: `@agent-code-reviewer Review this PR, and check your memory for patterns you've seen before.`
+* In the prompt that starts the task, ask the subagent to update its memory: `@agent-code-reviewer Review this PR, then save what you learned to your memory.`
 * Include memory instructions directly in the subagent's markdown file so it proactively maintains its own knowledge base:
 
   ```markdown theme={null}
@@ -1122,18 +1122,18 @@ In the terminal, Claude Code shows nested subagents as a tree in the subagent pa
 
 ### Concurrent subagent limit
 
-By default, at least 20 subagents can run at once in a session. At the limit, spawning another with the Agent tool fails with `Concurrent subagent limit reached`, and the error tells Claude not to retry. Spawning succeeds again when the running count drops below the limit.
+Claude Code limits how many subagents Claude can run at once in a session. From v2.1.349, the default on your machine depends on its memory:
 
-To change the limit, set [`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`](https://code.claude.com/docs/en/env-vars) to any positive whole number. Requires Claude Code v2.1.217 or later. Sessions with [ultracode](https://code.claude.com/docs/en/model-config.md#adjust-effort-level) active are exempt from the limit.
+* **More than 4 GB**: 64 subagents
+* **4 GB or less**: 32 subagents
 
-The limit blocks only subagents Claude spawns with the Agent tool, but other runs occupy the same slots:
+If you see `Concurrent subagent limit reached`, Claude can start more subagents after running ones finish. To change the limit, set [`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`](https://code.claude.com/docs/en/env-vars) to a positive whole number.
 
-* An in-session fork you start with [`/subtask`](#fork-the-current-conversation) takes a slot while it runs and is never blocked by the limit.
-* [Resuming a subagent](#resume-subagents) that already finished takes a fresh slot without checking the limit, so resumes can push the running count past it.
+Some runs work differently:
 
-Agents that other features run, such as [workflow](https://code.claude.com/docs/en/workflows.md) agents and [agent team](https://code.claude.com/docs/en/agent-teams.md) teammates, follow their own limits instead.
-
-There's no limit on the total number of subagents Claude can spawn over a session.
+* **[`/subtask`](#fork-the-current-conversation) forks and [resumed subagents](#resume-subagents)**: count toward the limit but aren't blocked by it
+* **[Ultracode](https://code.claude.com/docs/en/model-config.md#adjust-effort-level) sessions**: exempt from the limit
+* **[Workflow](https://code.claude.com/docs/en/workflows.md) agents and [agent team](https://code.claude.com/docs/en/agent-teams.md) teammates**: don't count toward the limit
 
 ### Manage subagent context
 
@@ -1296,7 +1296,7 @@ Use these keys to interact with the panel:
 With a fork's or subagent's transcript open, follow-up messages and [skills](https://code.claude.com/docs/en/skills.md) go to that agent. On Claude Code v2.1.314 or later, [`/btw`](https://code.claude.com/docs/en/interactive-mode#ask-btw-about-a-subagent) answers from the open transcript. Other built-in commands go to your main conversation, with these safeguards:
 
 * `/compact`, `/clear`, and `/rewind` act on the main conversation, so Claude Code asks you to confirm before running one of them from this view.
-* `/model` and `/fast` set the main conversation's model and fast mode, not the viewed agent's, so they don't run from this view.
+* `/model` and `/fast` set the main conversation's model and fast mode, so they don't run from this view.
 
 To have the viewed agent read your message before the work it's waiting on finishes, send it with [`Ctrl+Enter` or `Ctrl+X Ctrl+S`](https://code.claude.com/docs/en/keybindings#chat-actions). Any shell command or subagent the agent is waiting on that can move to the [background](https://code.claude.com/docs/en/tools-reference.md#background-commands) moves there and keeps running. When the agent is writing a response, or waiting on work that can't move to the background, it keeps going and reads your message once that finishes. Requires Claude Code v2.1.286 or later.
 

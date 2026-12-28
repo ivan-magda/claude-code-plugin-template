@@ -136,11 +136,9 @@ Add a specifier in parentheses to match specific tool uses:
 
 ### Match by input parameter
 
-Deny and ask rules can match a top-level input parameter on any built-in tool with `Tool(param:value)`.
+To block a tool call, or see a permission prompt for it, based on one of its input parameters, write a deny or ask rule as `Tool(param:value)`. For a tool from an MCP server, also see [Match a parameter on an MCP tool](#match-a-parameter-on-an-mcp-tool).
 
-To match a parameter on an MCP tool, pass a deny rule with [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags). When Claude Code loads a settings file, it skips any `mcp__` rule that has parentheses. Claude Code lists the skipped rule in the invalid-settings dialog when an interactive session starts, and in [`claude doctor`](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) output.
-
-A parameter rule matches when Claude calls the tool with that parameter set to that exact value. An allow rule for one parameter value wouldn't establish that the call is safe overall, so allow rules continue to use each tool's own specifier syntax. This works for any scalar parameter the tool accepts:
+These example rules each match one scalar parameter:
 
 | Rule | Matches |
 | :- | :- |
@@ -148,17 +146,43 @@ A parameter rule matches when Claude calls the tool with that parameter set to t
 | `Agent(isolation:worktree)` | Agent calls that request a git worktree |
 | `Bash(run_in_background:true)` | Bash calls that run in the background |
 
+On a built-in tool, you can match a parameter only when its value is a string, number, or Boolean. An allow rule for one parameter value wouldn't establish that the call is safe overall, so allow rules continue to use each tool's specifier syntax.
+
 Parameter matching follows these rules:
 
-* The parameter name must be a direct field of the tool's input, such as `model` on the Agent tool. Fields nested inside an object or array are not matchable
+* The parameter name must be a direct field of the tool's input, such as `model` on the Agent tool. You can't name a field nested inside an object or array
 * Each rule names one parameter. To gate on both `model` and `isolation`, write two rules, `Agent(model:opus)` and `Agent(isolation:worktree)`, rather than combining them in one rule
-* The value supports `*` as a wildcard that matches any sequence of characters, so `Agent(isolation:*)` matches any explicit isolation value. Without `*` the match is exact
+* On most tools, the value supports `*` as a wildcard that matches any sequence of characters, so `Agent(isolation:*)` matches any explicit isolation value. Without `*`, your rule must match the parameter's whole value
 * A parameter the model omits is never matched, so `Agent(model:*)` doesn't match a call that leaves `model` unset
 * The value is compared against the literal input Claude sends, before any normalization. `Agent(model:opus)` matches the alias `opus` but not a full model ID
 * A `Skill(skill:<name>)` deny rule instead [matches the skill under any of its names](https://code.claude.com/docs/en/skills.md#restrict-claude’s-skill-access), such as its alias or display name
 * Whitespace around the colon is ignored
 
 You can't match a tool's primary content field this way: `command` for Bash and PowerShell, `file_path` for Read, Edit, and Write, `path` for Grep and Glob, `notebook_path` for NotebookEdit, and `url` for WebFetch. A rule like `Bash(command:rm *)` would be bypassable by a compound command, so Claude Code ignores it and emits a startup warning. Use `Bash(rm *)`, `Read(./path)`, or `WebFetch(domain:host)` instead.
+
+#### Match a parameter on an MCP tool
+
+To block calls to an MCP tool based on a parameter's value, add a deny rule in the form `mcp__<server>__<tool>(param:value)` to a settings file. Parameter rules for MCP tools in settings files require Claude Code v2.1.352 or later.
+
+For example, on a server you named `github`, these settings block calls to the `create_pull_request` tool when its `repo` parameter starts with `acme-private`:
+
+```json theme={null}
+{
+  "permissions": {
+    "deny": ["mcp__github__create_pull_request(repo:acme-private*)"]
+  }
+}
+```
+
+To find the tool name, parameter names, and values to use in your rule, [check the parameters that Claude sends](#check-the-parameters-claude-sends).
+
+A deny or ask rule for an MCP tool's parameter also matches a call in these cases:
+
+* **Different letter case**: Claude Code ignores letter case in the parameter's name and value
+* **A list**: if Claude sets the parameter to a list of strings, numbers, or Booleans, your rule applies when any element matches
+* **An object**: if Claude sets the parameter to an object, or to a list containing an object, your rule applies without checking the value you wrote
+
+A parameter rule for an MCP tool must name one tool and a parameter. When Claude Code loads a settings file, it skips rules such as `mcp__github(repo:x)` for a whole server, `mcp__github__*(repo:x)` for a tool pattern, and an MCP allow rule with parentheses. Claude Code lists the skipped rule in the invalid-settings dialog when an interactive session starts, and in [`claude doctor`](https://code.claude.com/docs/en/debug-your-config#check-resolved-settings) output.
 
 #### Check the parameters Claude sends
 
@@ -395,6 +419,14 @@ A `Read` deny rule also blocks the [Edit and Write tools](https://code.claude.co
 >
 > To add operating system limits on sandboxed shell commands, [enable the sandbox](https://code.claude.com/docs/en/sandboxing.md) and [turn off the unsandboxed retry](https://code.claude.com/docs/en/sandbox-setup.md#turn-off-the-retry-with-strict-sandbox-mode).
 
+#### Limit file access through MCP servers
+
+Read and Edit rules don't cover files that an [MCP server](https://code.claude.com/docs/en/mcp.md) opens itself. To limit which files Claude can reach through a server, use these controls:
+
+* **Deny MCP file tools**: add a deny rule for each one. For a tool named `read_file`, deny `mcp__*__read_file` to block it on every server. A rule that [names the server](#mcp) stops matching if someone renames the server.
+* **Deny resource reads**: a server can also offer files as [resources](https://code.claude.com/docs/en/mcp.md#use-mcp-resources). Deny `ReadMcpResourceTool`, which Claude uses to read them and the supporting files of MCP skills.
+* **Check the path in each call**: use a [PreToolUse command hook](https://code.claude.com/docs/en/hooks.md#match-mcp-tools) to block calls whose path resolves to one you've denied. Set `"onFailure": "block"` so that a [failed hook](https://code.claude.com/docs/en/hooks.md#block-the-action-when-a-hook-fails) blocks the call too. A call that reaches the file without naming it, such as a search of a whole folder, still runs.
+
 #### `Write(path)`, `Glob(path)`, and `Grep(path)` rules don't match
 
 Claude Code checks file permissions against `Edit(path)` and `Read(path)` rules. It accepts a rule with a path other than `*` for one of the tools below but doesn't match a read, search, or edit against it. A `Grep(docs/**)` deny rule doesn't stop Grep from searching `docs`. Write the `Edit` or `Read` rule in its place:
@@ -589,8 +621,8 @@ Each row shows what a rule does in the `allow` list and in the `deny` list:
 
 | Rule | In `allow` | In `deny` |
 | :- | :- | :- |
-| `WebFetch` | Claude fetches without prompting you. Doesn't change which hosts sandboxed commands can reach. | Claude Code removes the `WebFetch` tool. Doesn't change which hosts sandboxed commands can reach. |
-| `WebFetch(domain:*)` | Claude fetches without prompting you, and sandboxed commands can reach any host. | Claude Code keeps the tool and refuses each fetch, and sandboxed commands can't reach any host. |
+| `WebFetch` | Claude fetches without a permission prompt. Doesn't change which hosts sandboxed commands can reach. | Claude Code removes the `WebFetch` tool. Doesn't change which hosts sandboxed commands can reach. |
+| `WebFetch(domain:*)` | Claude fetches without a permission prompt, and sandboxed commands can reach any host that your [sandbox settings](https://code.claude.com/docs/en/sandbox-reference.md#hosts-outside-your-allowed-domains) don't refuse. | Claude Code keeps the tool and refuses each fetch, and sandboxed commands can't reach any host. |
 
 The two forms also differ on reads of [artifacts](https://code.claude.com/docs/en/artifacts.md), the pages the Artifact tool publishes on claude.ai. A bare `WebFetch` deny or ask rule doesn't apply to Artifact tool reads. A `domain:` rule covering `claude.ai` or the `*.claudeusercontent.com` content host, such as `WebFetch(domain:claude.ai)` or `WebFetch(domain:*)`, denies each read or prompts before it.
 
@@ -740,7 +772,7 @@ In background sessions on macOS, the session host requests access to protected f
 
 To make Claude's file tools refuse paths outside the working directories in every permission mode, including `bypassPermissions`, set one or both of these keys to `true`:
 
-* **[`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories)**: the file tools refuse reads there, apart from files Claude Code itself needs.
+* **[`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories)**: the file tools refuse reads there, apart from files Claude Code itself needs. The key doesn't limit which files [an MCP server opens](#limit-file-access-through-mcp-servers).
 * **[`permissions.blockWritesOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories)**: the `Write`, `Edit`, and `NotebookEdit` tools refuse writes there, apart from some of Claude Code's own files such as plan files. The key doesn't limit shell commands, MCP tools, or the programs hooks run, so use [sandboxing](https://code.claude.com/docs/en/sandboxing.md) to limit where shell commands write. Requires Claude Code v2.1.314 or later.
 
 To keep one outside directory reachable while either key is `true`, [add it as a working directory](https://code.claude.com/docs/en/settings-reference.md#let-one-directory-through-the-read-or-write-block).
@@ -831,7 +863,7 @@ In [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-pro
 
 For organizations that need centralized control, administrators deploy managed settings, which rank above user and project settings. A developer can still [change or add to some values](https://code.claude.com/docs/en/managed-settings.md#what-a-developer-can-change). Server-managed settings are a client-side control: [Security considerations](https://code.claude.com/docs/en/server-managed-settings.md#security-considerations) lists cases where a session doesn't apply them. [Deploy managed settings](https://code.claude.com/docs/en/managed-settings.md) covers the delivery mechanisms, precedence within the managed tier, and the [keys that only managed settings can set](https://code.claude.com/docs/en/managed-settings.md#managed-only-settings).
 
-One of those keys, [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly), makes managed settings the only settings source of permission rules. Its entry lists every source Claude Code then ignores.
+Administrators can set the managed-only [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) key to limit which permission rules from developers' settings apply.
 
 `disableBypassPermissionsMode` is typically placed in managed settings to enforce organizational policy, but it works from any scope. A user can set it in their own settings to lock themselves out of bypass mode.
 
