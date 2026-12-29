@@ -26,8 +26,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup jq
-        uses: dcarbone/install-jq-action@v4
+      # The plugin-authoring skill must cover every hook event and field the
+      # mirrored docs list, and its doc links must resolve against docs/.
+      - name: Check skill against docs mirror
+        run: |
+          python3 scripts/check-doc-coverage.py
+          python3 scripts/check-doc-links.py docs plugins/plugin-development README.md docs/README.md
 
       # Official native installer; the launcher lands in ~/.local/bin.
       # https://code.claude.com/docs/en/setup
@@ -39,20 +43,13 @@ jobs:
       - name: Show Claude Code version
         run: claude --version
 
-      # The plugin-authoring skill must cover every hook event and field the
-      # mirrored docs list, and its doc links must resolve against docs/.
-      - name: Check skill against docs mirror
-        run: |
-          python3 scripts/check-doc-coverage.py
-          python3 scripts/check-doc-links.py docs plugins/plugin-development README.md docs/README.md
-
       # Checks marketplace.json and every entry in it.
       # https://code.claude.com/docs/en/plugins/cli-reference#plugin-validate
       - name: Validate marketplace
         run: claude plugin validate . --strict
 
-      # A marketplace run doesn't open each plugin's skill, agent, and command
-      # files, so validate every plugin directory with a relative source too.
+      # The root check includes a co-located plugin, but doesn't open component
+      # files in other plugin directories.
       # https://code.claude.com/docs/en/plugins/cli-reference#validate-a-directory
       - name: Validate each plugin
         run: |
@@ -61,6 +58,7 @@ jobs:
           failed=0
           while IFS= read -r source; do
             case "$source" in
+              .|./)     continue ;;  # already validated at the marketplace root
               ./*|../*) dir="$source" ;;
               *)        dir="$root/$source" ;;   # bare name under metadata.pluginRoot
             esac
