@@ -253,12 +253,16 @@ When you remove a remote server, Claude Code also deletes the OAuth tokens and c
 
 `claude mcp list` shows a health status next to each server it lists, such as `✔ Connected`, `! Needs authentication`, or `✘ Failed to connect`. A failure status means Claude Code couldn't connect to that server, not that the list command failed.
 
-The statuses in this list report a configuration decision rather than a connection attempt, so Claude Code prints them without connecting to the server:
+The following statuses report a configuration decision, so `claude mcp get <name>` prints them without connecting to the server, and `claude mcp list` prints all but `Rejected`:
 
-* ``⏸ Pending approval (run `claude` to approve)``: a project-scoped server from `.mcp.json` that you haven't approved yet. Claude Code shows it in both `claude mcp list` and `claude mcp get <name>`. Run `claude` interactively to review and approve it.
-* `✘ Rejected (see disabledMcpjsonServers in settings)`: a `.mcp.json` server that a [`disabledMcpjsonServers`](https://code.claude.com/docs/en/settings-reference#disabledmcpjsonservers) entry rejects. Claude Code shows it only in `claude mcp get <name>`.
-* `⊘ Disabled for this project (re-enable via /mcp)`: a server that the project's [`disabledMcpServers`](#disable-a-server-without-removing-it) list names. Claude Code shows it in both `claude mcp list` and `claude mcp get <name>`. Turn the server back on from the `/mcp` panel.
-* `✘ Blocked by enterprise managed policy`: a server that one of your organization's policies refuses. Claude Code shows it in both `claude mcp list` and `claude mcp get <name>`. A server blocked by an allowlist, a denylist, or another restriction in [managed MCP configuration](https://code.claude.com/docs/en/managed-mcp.md#how-restrictions-appear-to-users) is hidden from both commands rather than shown with this status. Ask your administrator which policy blocks the server.
+* ``⏸ Pending approval (run `claude` here and approve when asked)``: a project-scoped server from `.mcp.json` that you haven't approved yet. Run `claude` in your terminal from the project folder and approve the server when asked.
+* `Rejected (see disabledMcpjsonServers in settings)`: a `.mcp.json` server that a [`disabledMcpjsonServers`](https://code.claude.com/docs/en/settings-reference#disabledmcpjsonservers) entry rejects. If you rejected the server when asked, run this command from the project folder to reset your approvals and rejections of the project's servers:
+  ```bash theme={null}
+  claude mcp reset-project-choices
+  ```
+  Then run `claude` there and approve the server.
+* `⊘ Disabled for this project (re-enable via /mcp)`: a server that the project's [`disabledMcpServers`](#disable-a-server-without-removing-it) list names. Turn the server back on from the `/mcp` panel.
+* `✘ Blocked by enterprise managed policy`: a server that one of your organization's policies refuses. A server blocked by an allowlist, a denylist, or another restriction in [managed MCP configuration](https://code.claude.com/docs/en/managed-mcp.md#how-restrictions-appear-to-users) is hidden from both commands rather than shown with this status. Ask your administrator which policy blocks the server.
 
 #### Project server approvals and workspace trust
 
@@ -348,27 +352,32 @@ Claude Code consults exactly one of the two lists for each server, so neither li
 
 ### MCP client runtimes
 
-Claude Code connects to MCP servers through one of two client runtimes. The v1 runtime is built on MCP TypeScript SDK 1.x. The v2 runtime is the same code on [MCP TypeScript SDK 2.0](https://ts.sdk.modelcontextprotocol.io/v2/), which adds MCP protocol revision 2026-07-28. The rest of this page applies to both runtimes, except where a section names the v2 runtime.
+On v2.1.323 or later, Claude Code connects to MCP servers only through the v2 client runtime. That runtime is built on [MCP TypeScript SDK 2.x](https://ts.sdk.modelcontextprotocol.io/v2/) and supports MCP protocol revision 2026-07-28.
 
-Claude Code picks a runtime each time you start it and keeps it until you exit. In sessions where it [fetches feature flags](https://code.claude.com/docs/en/env-vars.md#features-that-need-feature-flag-fetching), it uses the v2 runtime on Claude Code v2.1.232 or later.
+On the v2 runtime, outside [compatibility mode](#compatibility-mode), Claude Code:
 
-In the sessions where it doesn't fetch feature flags, Claude Code uses the v2 runtime by default on Claude Code v2.1.274 or later:
-
-* Sessions on Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, or Microsoft Foundry, unless a host platform that embeds Claude Code sets [`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`](https://code.claude.com/docs/en/env-vars)
-* Sessions signed in through a [Claude apps gateway](https://code.claude.com/docs/en/claude-apps-gateway)
-* Sessions where you turn off telemetry or feature-flag fetching, for example with `DISABLE_TELEMETRY`
-
-On v2, Claude Code also:
-
-* Asks HTTP, stdio, and claude.ai connector servers whether they support the newer revision and uses it with those that do. That includes the connectors of cloud and [Remote Control](https://code.claude.com/docs/en/remote-control.md) sessions. Claude Code connects to every other server as v1 does.
-* Receives `list_changed` notifications from servers on the newer revision over a [stream it holds open](#notification-streams-on-the-v2-runtime).
-* Doesn't register a [channel](#push-messages-with-channels) server that connects on the newer revision, because that revision can't carry channel messages.
+* Asks HTTP, stdio, and claude.ai connector servers whether they support revision 2026-07-28 and uses it with those that do. Other servers connect with the handshake from before that revision.
 * Fails an [MCP OAuth sign-in](#authenticate-with-remote-mcp-servers) whose authorization response names an unexpected issuer.
 * Sends [MCP OAuth](#authenticate-with-remote-mcp-servers) credentials only to a token endpoint served over HTTPS or at `localhost`, `*.localhost`, `127.0.0.1`, or `::1`. Sign-in fails for a server whose token endpoint uses `http://` anywhere else, such as a device on your local network. See [Refusing to send credentials to non-https token endpoint](https://code.claude.com/docs/en/errors.md#refusing-to-send-credentials-to-non-https-token-endpoint).
 
-Anthropic can keep a specific server on the earlier protocol, or off that stream, with a feature flag Claude Code fetches. To pick the runtime yourself, set [`MCP_SDK_GENERATION`](https://code.claude.com/docs/en/env-vars) to `v1` or `v2`.
+Anthropic can keep a specific server on the earlier handshake, or off its [notification stream](#notification-streams-on-the-v2-runtime), with a feature flag that Claude Code fetches.
 
-To decide whether Claude Code asks servers about the newer revision, set [`MCP_PROTOCOL_NEGOTIATION`](https://code.claude.com/docs/en/env-vars) to `auto` or `legacy`. With that variable unset, Claude Code can skip asking a stdio server for 7 days, for example after the server exits when asked. To have an upgraded server asked sooner, set `auto`.
+If an upgraded stdio server still connects on the earlier handshake, set [`MCP_PROTOCOL_NEGOTIATION`](https://code.claude.com/docs/en/env-vars) to `auto`. With that variable unset, Claude Code can skip asking a stdio server for 7 days, for example after the server exits when asked. To stop Claude Code from asking servers about revision 2026-07-28, set the variable to `legacy`.
+
+#### Compatibility mode
+
+If you start Claude Code v2.1.323 or later with [`MCP_SDK_GENERATION=v1`](https://code.claude.com/docs/en/env-vars), it runs the v2 runtime in compatibility mode. In that mode, Claude Code uses the earlier handshake and weaker sign-in checks:
+
+* Every server connects with the handshake from before protocol revision 2026-07-28, whatever value you set for `MCP_PROTOCOL_NEGOTIATION`
+* Tool calls don't become [MCP tasks](#mcp-tasks-that-run-on-the-server)
+* An [MCP OAuth sign-in](#authenticate-with-remote-mcp-servers) continues when the authorization response names an unexpected issuer, or names none where the server's metadata promises one
+* MCP OAuth token requests can go to an `http://` token endpoint that isn't at `localhost`, `*.localhost`, `127.0.0.1`, or `::1`
+
+> [!WARNING]
+>
+> With `MCP_SDK_GENERATION=v1` set, a sign-in can complete during an authorization server mix-up attack, and your credentials can cross the network unencrypted. Remove the variable when your servers work without it.
+
+To check whether a session with an MCP server runs in compatibility mode, start it with `claude --debug-file /tmp/claude-debug.log` and search that file for `mcp runtime arm`. In compatibility mode, that line ends with `(source: env_v1_compat)`.
 
 ### Dynamic tool updates
 
@@ -381,10 +390,7 @@ If a refresh request fails, Claude Code keeps the server's previously discovered
 
 #### Notification streams on the v2 runtime
 
-On the [v2 runtime](#mcp-client-runtimes), Claude Code receives `list_changed` notifications from a server on the newer protocol revision over a stream it holds open. When the stream closes, Claude Code reopens it, with two limits:
-
-* **The stream closes again within 10 seconds**: Claude Code reopens it up to three times, then stops for that connection.
-* **The stream stays open longer than 10 seconds, then closes**, as streams to serverless hosts commonly do: after five reopens in an hour, Claude Code waits about six hours before the next one.
+Claude Code receives `list_changed` notifications from a server on [protocol revision 2026-07-28](#mcp-client-runtimes) over a stream it holds open. When the stream closes, Claude Code reopens it. If the stream keeps closing, Claude Code can wait about six hours before the next try, or stop trying for that connection.
 
 Until the stream reopens, you keep the server's last fetched tools, prompts, and resources. To pick up its changes sooner, reconnect the server from `/mcp`.
 
@@ -415,6 +421,8 @@ Those retries don't apply in these cases:
 * A WebSocket server's first connection. To try it again in an interactive terminal session, select **Reconnect** from the server's menu in `/mcp`
 * An authentication or not-found error, because it requires a configuration change to resolve. When a [`headersHelper`](#use-dynamic-headers-for-custom-authentication) is the server's only source of the `Authorization` header, Claude Code retries an authentication error anyway, because it re-runs the helper on each attempt and can pick up a fresh credential
 
+If a server needs more than 30 seconds to start, raise [`MCP_TIMEOUT`](https://code.claude.com/docs/en/env-vars), in milliseconds, for example `MCP_TIMEOUT=60000 claude`.
+
 #### Stdio servers that exit or fail to start
 
 The following table shows what happens when a stdio server exits or fails to start in an interactive session, a `claude -p` run, or an Agent SDK session.
@@ -444,24 +452,7 @@ Whether Claude Code tells Claude about a configured server that failed to connec
 
 An MCP server can also push messages directly into your session so Claude can react to external events like CI results, monitoring alerts, or chat messages. See [Channels](https://code.claude.com/docs/en/channels.md) to use an officially supported channel, or [Channels reference](https://code.claude.com/docs/en/channels-reference.md) to build your own.
 
-On the [v2 runtime](#mcp-client-runtimes), a channel server that negotiates MCP protocol revision 2026-07-28 can't deliver channel messages, so Claude Code doesn't register it as a channel. A channel server that doesn't support that revision connects on the earlier handshake and registers as before.
-
-Claude Code asks stdio servers for that revision by default. To keep a stdio channel server on the earlier handshake, set [`MCP_PROTOCOL_NEGOTIATION`](https://code.claude.com/docs/en/env-vars) to `legacy`, which keeps every server on it.
-
-> [!TIP]
->
-> Tips:
->
-> * Use the `-s` or `--scope` flag to specify where the configuration is stored:
->   * `local` (default): available only to you in the current project
->   * `project`: shared with everyone in the project via the `.mcp.json` file
->   * `user`: available to you across all projects
-> * Set environment variables with `-e` or `--env` flags (for example, `-e KEY=value`)
-> * The `--transport` and `--header` flags also accept `-t` and `-H` short forms
-> * Configure MCP server startup timeout using the `MCP_TIMEOUT` environment variable (for example, `MCP_TIMEOUT=10000 claude` sets a 10-second timeout)
-> * Set a per-server tool execution timeout by adding a `timeout` field in milliseconds to that server's `.mcp.json` entry, for example `"timeout": 600000` for ten minutes. This overrides the `MCP_TOOL_TIMEOUT` environment variable for that server only
-> * For limits on the size of tool output, see [MCP output limits and warnings](#mcp-output-limits-and-warnings)
-> * Use `/mcp` to authenticate with remote servers that require OAuth 2.0 authentication
+On the [v2 runtime](#mcp-client-runtimes) outside [compatibility mode](#compatibility-mode), a channel server that negotiates MCP protocol revision 2026-07-28 can't deliver channel messages, so Claude Code doesn't register it as a channel. To keep a channel server on the earlier handshake, set [`MCP_PROTOCOL_NEGOTIATION`](https://code.claude.com/docs/en/env-vars) to `legacy`. Claude Code then stops asking your other servers about that revision too.
 
 ### Subscribe to events from an MCP server
 
@@ -1032,8 +1023,6 @@ For a server in the local, project, or user [scope](#mcp-installation-scopes), t
 * The URL or command line in a server's `/mcp` detail view
 * `claude mcp list` and `claude mcp get` output
 
-The `/mcp` detail view shows references this way in Claude Code v2.1.268 or later.
-
 For a server your organization provides through the `managedMcpServers` setting, these surfaces show [the URL's host only](https://code.claude.com/docs/en/managed-mcp.md#what-users-can-see-and-change).
 
 To check what `claude mcp list`, `claude mcp get`, and `/mcp` show when a connection fails, see [Server status detail](#server-status-detail).
@@ -1092,45 +1081,39 @@ Find customers who haven't made a purchase in 90 days
 
 ## Authenticate with remote MCP servers
 
-Many cloud-based MCP servers require authentication. Claude Code supports OAuth 2.0 for secure connections.
+To sign in to an HTTP or SSE server that uses OAuth 2.0, run `/mcp` [in an interactive session](#sign-in-to-an-mcp-server-from-a-session) or `claude mcp login <name>` [in your shell](#authenticate-from-the-command-line). For a `claude -p` or Agent SDK run, sign in on the same machine before you start the run. Some servers need [pre-configured credentials](#use-pre-configured-oauth-credentials) first, and you connect [some Anthropic-hosted connectors](#use-mcp-servers-from-claude-ai) on claude.ai instead.
 
 Claude Code marks a remote server as needing authentication when the server responds with `401 Unauthorized` or `403 Forbidden`. What Claude Code shows depends on the server:
 
 * For a server you haven't signed in to, either status code flags it in `/mcp` so you can complete the OAuth flow.
 * For a [claude.ai connector](#use-mcp-servers-from-claude-ai), a `401` caused by claude.ai rejecting your session token doesn't flag the connector, because re-authorizing the connector can't fix your login. Claude Code shows the [session-token-rejected state](https://code.claude.com/docs/en/errors.md#claude-ai-rejected-the-session-token) instead.
-* For a server whose `Authorization` header you configured, in `headers` or through a [`headersHelper`](#use-dynamic-headers-for-custom-authentication), a `401` or `403` while connecting doesn't flag the server, because the credential to fix is the one you configured. Claude Code reports the connection as failed instead. If you set that header from a `${VAR}` reference, check whether that variable is one Claude Code [reads as empty](#credential-variables-that-read-as-empty).
-* For a connector [delivered to a cloud session](#how-connectors-reach-claude-code), Claude Code doesn't run a sign-in flow, because the session's proxy authenticates to the connector with the authorization you granted in claude.ai. When a connector there needs authorizing again, reconnect it at [claude.ai/customize/connectors](https://claude.ai/customize/connectors) rather than from the session.
-
-When an OAuth server you already signed in to rejects your stored token with `401 Unauthorized`, Claude Code reconnects with or without a new token:
-
-* **Your stored login has a refresh token**: it refreshes the token, reconnects, and retries the request once. The server is flagged in `/mcp` only if that retry also fails.
-* **Your stored login has no refresh token**: it connects once without the token. If the server answers, its tools work while you're signed out, and the rejected token is deleted. If the server rejects that connection too, `/mcp` shows that the server needs authentication.
-
-To sign in again, run `/mcp`, select the server, and sign in from its menu.
-
-In a `claude -p` or Agent SDK run on macOS, a request that Claude Code sent while it couldn't read your stored token fails with a [stored-credentials error](https://code.claude.com/docs/en/errors.md#couldnt-read-the-stored-credentials-for-mcp-server).
-
-A custom server that returns a `WWW-Authenticate` header pointing to its authorization server gets the same automatic discovery as any other remote server.
+* For a server that rejects your configured `Authorization` header while connecting, you see a failed connection with no OAuth fallback. Try these fixes in your `headers` or [`headersHelper`](#use-dynamic-headers-for-custom-authentication) configuration:
+  * Check that the token is valid for the MCP endpoint
+  * If you set the header from a `${VAR}` reference, check whether Claude Code [reads that variable as empty](#credential-variables-that-read-as-empty)
+  * Remove the header to use the OAuth flow
+* For a connector [delivered to a cloud session](#how-connectors-reach-claude-code), reconnect it at [claude.ai/customize/connectors](https://claude.ai/customize/connectors) when it needs authorizing again. The session uses the authorization you granted in claude.ai.
 
 Claude Code also shows a startup notice when one or more configured servers need authentication, so you don't have to open `/mcp` to discover which servers need sign-in. The notice counts only servers you can sign in to from Claude Code. Before v2.1.218, it also counted [claude.ai connectors](#use-mcp-servers-from-claude-ai) that weren't connected in claude.ai, which you can connect only from claude.ai settings.
 
 The notice announces each server once and leaves it out of the count at later launches until that server has connected and needs sign-in again. `/mcp` still lists every server that needs sign-in.
 
-A `claude -p` or Agent SDK run has no `/mcp` panel, so Claude Code can't run the OAuth flow there. To use a server that needs authentication, complete the sign-in from an interactive session first: run `/mcp` in the session, or `claude mcp login <name>` in your shell. When a configured server needs authentication during a `claude -p` or Agent SDK run with [tool search](#scale-with-mcp-tool-search) enabled, Claude Code tells Claude that the server's tools are unavailable until you authorize it.
+### Sign in to an MCP server from a session
 
-If you configured `headers.Authorization` for the server and the server rejects that header, Claude Code reports the connection as failed instead of falling back to OAuth. Check that the token is valid for the MCP endpoint, or remove the header to use the OAuth flow.
+To add Sentry's MCP server and sign in to it with OAuth, follow these steps:
 
 **1. Add the server that requires authentication**
 
-If you already added the `sentry` server in the [MCP quickstart](https://code.claude.com/docs/en/mcp-quickstart.md#connect-a-server-that-requires-sign-in), skip this step: running `claude mcp add` again with the same server name at the same scope fails with `MCP server sentry already exists in local config`. Otherwise, run:
+If you already added the `sentry` server in the [MCP quickstart](https://code.claude.com/docs/en/mcp-quickstart.md#connect-a-server-that-requires-sign-in), skip this step. Adding the same name at the same scope again fails with `MCP server sentry already exists in local config`.
+
+In your shell, add the server:
 
 ```bash theme={null}
 claude mcp add --transport http sentry https://mcp.sentry.dev/mcp
 ```
 
-**2. Use the /mcp command within Claude Code**
+**2. Sign in from the /mcp menu**
 
-In Claude Code, use the command:
+At the Claude Code prompt, open your list of servers:
 
 ```text wrap theme={null}
 /mcp
@@ -1143,10 +1126,8 @@ Then follow the steps in your browser to log in.
 > Tips:
 >
 > * Authentication tokens are stored securely and refreshed automatically
-> * Use "Clear authentication" in the `/mcp` menu to revoke access
 > * If your browser doesn't open automatically, copy the provided URL and open it manually
 > * If the browser redirect fails with a connection error after authenticating, paste the full callback URL from your browser's address bar into the URL prompt that appears in Claude Code
-> * OAuth authentication works with HTTP servers
 
 ### Authenticate from the command line
 
@@ -1163,6 +1144,23 @@ To clear stored credentials later, run `claude mcp logout <name>`.
 ```bash theme={null}
 claude mcp login sentry --no-browser
 ```
+
+### Sign in again after a server rejects your token
+
+To sign in again to an OAuth server, run `/mcp`, select the server, and sign in from its menu.
+
+When a server rejects your stored token with `401 Unauthorized`, Claude Code tries once more:
+
+* **Your stored login has a refresh token**: Claude Code refreshes the token, reconnects, and retries the request once.
+* **Your stored login has no refresh token**: Claude Code connects once without the token. If the server answers, its tools work while you're signed out, and the rejected token is deleted.
+
+If the server rejects that attempt too, `/mcp` shows that the server needs authentication.
+
+### Sign out of an MCP server
+
+To sign out of a server, select it in `/mcp`, then select the **Clear authentication** option. Claude Code deletes the server's stored tokens. If the authorization server supports revocation, Claude Code also asks it to revoke them. If the service you signed in to lists the apps connected to your account, remove Claude Code there too.
+
+To sign out of a claude.ai connector, disconnect it at [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
 
 ### Use a fixed OAuth callback port
 
@@ -1270,6 +1268,8 @@ Set `authServerMetadataUrl` in the `oauth` object of your server's config in `.m
 ```
 
 The URL must use `https://`. The metadata URL's `scopes_supported` overrides the scopes the upstream server advertises.
+
+A custom server that returns a `WWW-Authenticate` header pointing to its authorization server gets the same automatic discovery as any other remote server.
 
 ### Restrict OAuth scopes
 
@@ -1523,8 +1523,6 @@ If `/mcp` shows a connector as `session token rejected`, or its detail view show
 1. Run `/login` to sign in again.
 2. Reconnect the connector from `/mcp`.
 
-Before v2.1.222, Claude Code marked connectors as needing authentication instead, and authorizing them didn't resolve it.
-
 A server you've added in Claude Code takes [precedence](#scope-hierarchy-and-precedence) over a claude.ai connector that points at the same URL. When this happens, `/mcp` lists the connector as hidden and shows how to remove the duplicate if you'd rather use the connector.
 
 Some Anthropic-hosted connectors, such as Microsoft 365, Gmail, and Google Calendar, don't support local OAuth from Claude Code because the upstream identity provider only accepts the redirect URL that claude.ai registered. When a server you added with `claude mcp add` or in `.mcp.json` points at one of these hosts and you sign in to it from `/mcp` or with `claude mcp login`, Claude Code shows [`is Anthropic-hosted and doesn't support local OAuth`](https://code.claude.com/docs/en/errors#anthropic-hosted-and-doesnt-support-local-oauth), directing you to connect the service at [claude.ai/customize/connectors](https://claude.ai/customize/connectors) instead.
@@ -1643,6 +1641,8 @@ Your organization can set per-tool controls on [claude.ai connectors](https://cl
 
 * **Tool set to `ask`**: Claude Code prompts on every call Claude makes, with the reason `Your organization requires approval for this tool`. The prompt appears even in `acceptEdits`, `auto`, and `bypassPermissions` [permission modes](https://code.claude.com/docs/en/permissions.md#permission-modes). In the terminal, you can't save your choice. Matching [allow rules](https://code.claude.com/docs/en/permissions.md) don't skip the prompt. In `dontAsk` mode, or a `-p` run with nothing to answer the prompt, Claude Code denies the call instead.
 * **Tool set to `blocked`**: Claude Code filters the tool out before Claude sees it, so it doesn't appear in Claude's tool list. In sessions where Claude Code fetches connectors itself, the `/mcp` tool list still shows the tool, marked `turned off by your organization`.
+
+If a tool is set to `ask`, a [cloud scheduled task](https://code.claude.com/docs/en/routines.md#permission-prompts-during-a-run) can run without that tool instead of waiting for approval.
 
 The desktop app and claude.ai chat apply the same `blocked` setting, so Claude can't use a blocked tool there either, and you can't withhold a tool from the desktop app's sessions while keeping it available in chat. The desktop app skips a connector whose tools are all blocked.
 
@@ -2037,7 +2037,7 @@ These example rules use `docs` as the [server name](#run-an-mcp-skill):
 
 Add the `allow` rule to user or managed settings. It works for servers you added at user or local scope and for managed servers, but not for connectors, `.mcp.json` servers, or plugin servers. `Skill(mcp__docs__*)` rules require Claude Code v2.1.331 or later.
 
-With `deny` rules, normal [resource reads](#use-mcp-resources) from the server are still allowed. To stop Claude from reading any server's resources, including allowed skills' supporting files, deny `ReadMcpResourceTool`.
+With `deny` rules, normal [resource reads](#use-mcp-resources) from the server are still allowed. To block those on every server, along with the supporting files of skills you allow, deny `ReadMcpResourceTool`.
 
 ### Security scanning for MCP skills
 
@@ -2130,7 +2130,7 @@ To restrict the connector's skills and unconfigured tools together, change **Def
 
 [Per-tool controls](#organization-controls-on-connector-tools) don't apply to skills.
 
-On devices you manage, people can also sign in with a personal plan, an API key, or a long-lived token, where your organization's defaults don't apply. To turn skills off on those devices, set these keys to `true` in a [managed settings file or MDM policy](https://code.claude.com/docs/en/server-managed-settings.md#platform-availability):
+On devices you manage, developers can also sign in with a personal plan, an API key, or a long-lived token, where your organization's defaults don't apply. To turn skills off on those devices, set these keys to `true` in a [managed settings file or MDM policy](https://code.claude.com/docs/en/server-managed-settings.md#platform-availability):
 
 * **`disableDirectMcpSkills`**: turns off skills from servers other than connectors
 * **[`disableClaudeAiConnectors`](#disable-claude-ai-connectors)**: turns off the connectors Claude Code fetches, including their skills and tools
@@ -2223,7 +2223,11 @@ The following `tools/list` entry asks for one tool to load upfront:
 
 Tool search is enabled by default: MCP tools are deferred and discovered on demand.
 
-Setting [`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`](https://code.claude.com/docs/en/env-vars) keeps tool search off. You can't override it by setting `ENABLE_TOOL_SEARCH` yourself. On Claude Code v2.1.227 or later, your organization can keep tool search on under this variable through [managed settings](https://code.claude.com/docs/en/managed-settings.md). In a session that [gets the HIPAA configuration](https://code.claude.com/docs/en/hipaa-setup.md#check-how-developers-sign-in-and-connect), tool search is off, and neither `ENABLE_TOOL_SEARCH` nor managed settings turns it back on. [Disable pre-release capabilities](https://code.claude.com/docs/en/llm-gateway-protocol.md#disable-pre-release-capabilities) covers where the override applies and what the variable strips.
+Outside the [desktop app](https://code.claude.com/docs/en/desktop.md)'s Code tab, setting [`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`](https://code.claude.com/docs/en/env-vars) keeps tool search off. You can't override it by setting `ENABLE_TOOL_SEARCH` yourself. On Claude Code v2.1.227 or later, your organization can keep tool search on under this variable through [managed settings](https://code.claude.com/docs/en/managed-settings.md), depending on how you sign in and connect. [Disable pre-release capabilities](https://code.claude.com/docs/en/llm-gateway-protocol.md#disable-pre-release-capabilities) covers where the override applies and what the variable strips.
+
+> [!NOTE]
+>
+> The `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` variable has an exception in the [desktop app](https://code.claude.com/docs/en/desktop.md)'s Code tab. If you set it yourself and sign in to the app with a Claude account, tool search can stay on. To turn tool search off there, also [set](https://code.claude.com/docs/en/desktop.md#set-environment-variables-for-local-sessions) `ENABLE_TOOL_SEARCH` to `false`.
 
 Claude Code uses tool search on Claude Opus 4, Claude Sonnet 4, Claude Haiku 4.5, and later models, or Opus 4.5, Sonnet 4.5, Haiku 4.5, and later models on Google Cloud's Agent Platform. On earlier models, Claude Code loads all MCP tools upfront, and `ENABLE_TOOL_SEARCH=true` doesn't override this.
 

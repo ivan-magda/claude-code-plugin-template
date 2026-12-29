@@ -41,6 +41,7 @@ The following table lists the built-in tools and what each one does:
 | `Glob` | Finds files based on pattern matching. Absent by default on macOS, Linux, and WSL. See [Glob tool behavior](#glob-tool-behavior) |
 | `Grep` | Searches for patterns in file contents. Absent by default on macOS, Linux, and WSL. See [Grep tool behavior](#grep-tool-behavior) |
 | `ListAgents` | Lists the agents and sessions Claude can message with `SendMessage`. Backs the `/list-agents` command. See [which sessions Claude can reach](https://code.claude.com/docs/en/cross-session-messaging.md#see-which-sessions-claude-can-reach). Appears only in sessions where [cross-session messaging is enabled](https://code.claude.com/docs/en/cross-session-messaging.md#availability) |
+| `ListConnectors` | Lists installed [claude.ai connectors](https://code.claude.com/docs/en/mcp.md#use-mcp-servers-from-claude-ai). [Cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md) only |
 | `ListMcpResourcesTool` | Lists resources exposed by connected [MCP servers](https://code.claude.com/docs/en/mcp.md). Excludes [MCP Apps UI resources](https://code.claude.com/docs/en/mcp.md#reference-mcp-resources), which are pages for a host application to render |
 | `ListPlugins` | Lists the [plugins enabled for your claude.ai account](https://code.claude.com/docs/en/plugins/loading.md#synced-plugins). Requires a [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web.md) or the [desktop app](https://code.claude.com/docs/en/desktop.md). Not available on [third-party providers](https://code.claude.com/docs/en/third-party-integrations.md) |
 | `ListSkills` | Lists the [skills enabled for your claude.ai account](https://code.claude.com/docs/en/skills.md#how-synced-skills-behave). Available in the same sessions as `ListPlugins` |
@@ -53,10 +54,12 @@ The following table lists the built-in tools and what each one does:
 | `PushNotification` | Sends a desktop notification from a local session, and a phone push with [Remote Control](https://code.claude.com/docs/en/remote-control.md) or in a [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web.md). Push delivery runs through Anthropic-hosted infrastructure, which is not accessible from Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, or Microsoft Foundry |
 | `Read` | Reads the contents of files. In Manual mode, asks before reading most files outside your [working directories](https://code.claude.com/docs/en/permissions.md#working-directories). See [Read tool behavior](#read-tool-behavior) |
 | `ReadMcpResourceTool` | Reads a specific MCP resource by URI |
+| `ReadNotifications` | Reads [MCP events](https://code.claude.com/docs/en/mcp.md#mcp-events) and the notifications queued for a [cloud](https://code.claude.com/docs/en/claude-code-on-the-web.md) or [Remote Control](https://code.claude.com/docs/en/remote-control.md) session |
 | `RemoteTrigger` | Creates, updates, runs, and lists [cloud scheduled tasks](https://code.claude.com/docs/en/routines.md), formerly routines, on claude.ai. Backs the `/schedule` command. Creating, changing, or running a task needs permission on Claude Code v2.1.317 or later. The [`RemoteTrigger` input reference](https://code.claude.com/docs/en/agent-sdk/typescript#remotetrigger) documents its actions and the organization policies that remove the tool. Requires a Pro, Max, Ultra, Team, or Enterprise plan. Not available on Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, or Microsoft Foundry |
 | `REPL` | Runs the JavaScript that Claude writes in [Code Mode](https://code.claude.com/docs/en/code-mode.md). Available only when Code Mode is on. For how Claude Code checks the tool calls in that code, see [Permission checks](https://code.claude.com/docs/en/code-mode.md#permission-checks) |
 | `ReportFindings` | Reports code-review findings as a structured list, with a file, summary, and failure scenario per finding, so Claude Code can render them. Claude calls it when active code-review instructions tell it to. Claude can also give a finding an optional `category` slug, such as `correctness` or `test-coverage` |
 | `ScheduleWakeup` | Reschedules the next iteration of a [self-paced `/loop`](https://code.claude.com/docs/en/scheduled-tasks#let-claude-choose-the-interval). Claude calls this at the end of each iteration to pick when the next one runs, between one minute and one hour out. To end the loop instead, Claude calls it with `stop: true`, which cancels the pending wakeup. The pending wakeup appears in `session_crons` in [Stop hook input](https://code.claude.com/docs/en/hooks.md#stop-input) |
+| `SearchMcpRegistry` | Searches for claude.ai connectors by keyword. Cloud sessions only |
 | `SearchPlugins` | Searches your claude.ai plugin catalog. Available in the same sessions as `ListPlugins` |
 | `SearchSkills` | Searches claude.ai skills. Available in the same sessions as `ListPlugins` |
 | `SendFeedback` | Removed on December 7, 2026. Previously drafted feedback reports for you to review and send. See [SendFeedback tool behavior](#sendfeedback-tool-behavior) |
@@ -65,6 +68,7 @@ The following table lists the built-in tools and what each one does:
 | `ShareOnboardingGuide` | Uploads `ONBOARDING.md` and returns a share link teammates can open in Claude Code. Called from `/team-onboarding` after the guide is written. Available to claude.ai subscribers on Team and Enterprise plans |
 | `Skill` | Executes a [skill](https://code.claude.com/docs/en/skills.md#control-who-invokes-a-skill). Can ask for your approval before running a skill that sets `allowed-tools`, `disallowed-tools`, or `hooks`, or a [skill from an MCP server](https://code.claude.com/docs/en/mcp.md#approvals-for-mcp-skills) |
 | `SubagentHandback` | Delivers a subagent's final report to whichever conversation receives that subagent's result. Provided only in [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-prompts-with-auto-mode), to most subagents other than [forks](https://code.claude.com/docs/en/sub-agents.md#fork-the-current-conversation). The classifier reviews the report before it's delivered. Requires Claude Code v2.1.271 or later |
+| `SuggestConnectors` | Suggests connectors from `SearchMcpRegistry` results. Cloud sessions only |
 | `SuggestPluginInstall` | Shows a [card of suggested plugins](https://code.claude.com/docs/en/claude-code-on-the-web.md#plugin-suggestions-in-the-conversation) you can add. Available in the same sessions as `ListPlugins` |
 | `SuggestSkills` | Shows a card of claude.ai skills you can add. Available in the same sessions as `ListPlugins` |
 | `TaskCreate` | Creates a new task in the task list. Provided by default only on the models listed under [Task tool availability](#task-tool-availability), and on other models when you opt in |
@@ -154,7 +158,14 @@ After a question sits that long with no input, the dialog closes on its own: it 
 
 ## Bash tool behavior
 
-The Bash tool runs each command in a separate process.
+The Bash tool lets Claude run shell commands, such as builds, tests, and `git` commands. Separate commands don't share a shell process, so only [some state persists between them](#what-persists-between-commands).
+
+You can change the limits on commands and how they run:
+
+* If a command times out or its output is cut off, check the [timeout and output limits](#timeout-and-output-limits)
+* For a long-running process such as a dev server, Claude can start a [background command](#background-commands)
+* To cap the memory that commands can use, set a [memory limit on Linux and WSL](#memory-limit-on-linux-and-wsl)
+* If you audit the processes that Claude Code starts, see how it runs [read-only commands on Windows](#read-only-commands-on-windows)
 
 ### What persists between commands
 
@@ -169,29 +180,39 @@ Activate your virtualenv or conda environment before launching Claude Code. To m
 
 ### Timeout and output limits
 
-Each command runs under a timeout, and Claude manages it: when it wants longer than the default for a command, it passes the `timeout` parameter with that call.
+Each foreground command runs under a timeout. When Claude wants longer than the default for a command, it passes the `timeout` parameter with that call.
 
-Two [environment variables](https://code.claude.com/docs/en/env-vars.md) control what Claude gets for a command that runs in the foreground:
+To change the foreground timeout, set these [environment variables](https://code.claude.com/docs/en/env-vars.md) in milliseconds:
 
-* `BASH_DEFAULT_TIMEOUT_MS` — the default when Claude passes no timeout; two minutes out of the box
-* `BASH_MAX_TIMEOUT_MS` — with the default, sets the ceiling that caps whatever Claude requests: the effective ceiling is the larger of the two, ten minutes out of the box
+* `BASH_DEFAULT_TIMEOUT_MS`: the timeout when Claude passes none, two minutes by default
+* `BASH_MAX_TIMEOUT_MS`: the ceiling that caps the timeout Claude requests, ten minutes by default. If `BASH_DEFAULT_TIMEOUT_MS` is larger, its value is the ceiling.
 
-In a session that has a [time limit for background commands](#time-limit-for-background-commands), `timeout` on a command that Claude starts in the background instead sets how long the command may run there, with that limit's separate default and maximum. The [PowerShell tool](#powershell-tool) follows the same timeout rules and reads the same two variables.
+The [PowerShell tool](#powershell-tool) follows the same timeout rules and reads the same two variables. Background commands in unattended sessions have a separate [time limit](#time-limit-for-background-commands).
 
 #### Output limits
 
-Claude Code streams a command's output to a working file as the command runs; a command whose output passes 5 GB is killed. When the command finishes, Claude Code reads the output back from that file, up to the read-back window described below. How much of the output reaches Claude inline depends on whether Claude Code treats the result as a failure:
+Claude Code limits how much of a command's output reaches Claude inline, with one limit for a valid result and another for a failure:
 
 | Result | What Claude gets |
 | :- | :- |
-| Valid | Inline up to roughly 30,000 characters by default. Past that, the path of a file saved to the session directory and truncated past 64 MiB, plus a preview of up to 2,000 characters. The preview shows the start of the output, or its start and end in some [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md). Claude reads or searches the file when it needs the rest |
+| Valid | Inline up to roughly 30,000 characters by default. Past that, the path of a file saved to the session directory and truncated past 64 MiB, plus a preview of up to 2,000 characters. Claude can read or search the file for the rest |
 | Failure | Inline up to roughly 10,000 characters. Past that, a head-and-tail excerpt of that size, with no file path |
 
-A command that exits 1 counts as a valid result for the Bash tool only when Claude Code recognizes exit code 1 as a benign outcome for that command: `grep`, `rg`, `egrep`, `fgrep`, `find`, `diff`, `test`, and `[`, plus `git diff` and `git grep`. Every other command that exits 1 counts as a failure, even when exit 1 is a benign informational outcome: no matches for `pgrep` and `jq -e`, files that differ for `cmp`.
+A command that exits 0 is a valid result. In the Bash tool, exit code 1 can count as valid only for these commands:
 
-Set the [`BASH_MAX_OUTPUT_LENGTH`](https://code.claude.com/docs/en/env-vars) variable to change how many characters Claude Code reads back from the start of the working file: 30,000 by default, up to 150,000. Outside [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md), Claude Code takes a failing command's excerpt from this read-back window. To have that excerpt reach further into a verbose build or a full test-suite log, raise the variable.
+* `grep`, `rg`, `egrep`, `fgrep`, and `git grep`
+* `find`
+* `diff` and `git diff`
+* `test` and `[`
 
-To change how much of a valid result Claude receives inline, set the [`bashOutputMaxChars`](https://code.claude.com/docs/en/settings-reference#bashoutputmaxchars) setting instead, up to 128,000 characters. It sizes the inline ceiling and the read-back window together, and Claude Code then ignores `BASH_MAX_OUTPUT_LENGTH`. Requires Claude Code v2.1.261 or later.
+To let Claude see further into long output, such as a verbose build or a full test-suite log, change one of these:
+
+* **Valid result**: set the [`bashOutputMaxChars`](https://code.claude.com/docs/en/settings-reference#bashoutputmaxchars) setting to the number of characters Claude receives inline, up to 128,000.
+* **Failure**: outside [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md), raise the [`BASH_MAX_OUTPUT_LENGTH`](https://code.claude.com/docs/en/env-vars) variable, up to 150,000. The excerpt comes from that many characters at the start of the output, 30,000 by default.
+
+If you set both, `bashOutputMaxChars` overrides the variable.
+
+Claude Code stops a command whose output passes 5 GB.
 
 ### Background commands
 
@@ -207,8 +228,6 @@ When you run Claude Code in non-interactive mode with the `-p` flag, it [can wai
 
 In a session that runs unattended, such as a run with the `-p` flag, an Agent SDK application, a CI job, or a cloud session, background Bash and PowerShell commands have a time limit. A local session you work in from a terminal, the desktop app, or the VS Code extension has no time limit on background commands.
 
-The time limit requires Claude Code v2.1.285 or later. Before v2.1.288, it applied in every session.
-
 The time limit counts from the moment the command enters the background:
 
 * A command that Claude starts in the background gets 30 minutes, or the `timeout` Claude passes with `run_in_background`, up to a maximum of 2 hours
@@ -216,7 +235,7 @@ The time limit counts from the moment the command enters the background:
 
 In a run with the `-p` flag whose prompt you pass as text rather than with `--input-format stream-json`, both defaults are 10 minutes instead of 30.
 
-When a background command reaches its time limit, Claude Code stops it and tells Claude why, and Claude can start the command again with a longer `timeout` if the work still needs it. The stop notice reads `Background command "<description>" was stopped after reaching its background time limit`.
+When a background command reaches its time limit, Claude Code stops it with the notice `Background command "<description>" was stopped after reaching its background time limit`. Claude can start the command again with a longer `timeout`.
 
 #### Raise the time limit for background commands
 
@@ -262,6 +281,10 @@ Whatever you list, these rules apply:
 * **Variable unset**: Claude Code takes the set of other capped kinds from configuration Anthropic delivers from the server, and that set can change over time, so set the variable when you need a set that doesn't change
 * **Permission-gating hooks**: even with every kind capped, Claude Code excludes from the cap a hook that can block or change the outcome of an action, and any MCP server that such a hook calls, so the kernel killing a permission-gating hook can't allow the action it was blocking
 
+### Read-only commands on Windows
+
+On Windows, some read-only Bash commands, such as `cat notes.txt | grep TODO`, can run inside Claude Code without starting the programs they name. If your security or audit tools need these commands to run in [Git Bash](https://code.claude.com/docs/en/setup.md#set-up-on-windows), set the [`CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS`](https://code.claude.com/docs/en/env-vars#variables) environment variable to `1`.
+
 ## Edit tool behavior
 
 The Edit tool performs exact string replacement. It takes an `old_string` and a `new_string` and replaces the first with the second.
@@ -305,13 +328,12 @@ The tool never prompts for permission, and [PreToolUse hooks](https://code.claud
 
 [Subagents](https://code.claude.com/docs/en/sub-agents.md) never get the tool. Background tasks that share the main conversation's tool list see it, but calling it there ends nothing.
 
-The tool appears only when all of the following are true:
+In the CLI, the tool appears only when all of the following are true:
 
 * **Model**: the session's model is Claude Opus 4.8, Claude Sonnet 5, Claude Fable 5, or a later version of one of those families.
-* **Surface**: an interactive terminal session, including a `claude` session in an IDE's integrated terminal, which is how the [JetBrains plugin](https://code.claude.com/docs/en/jetbrains.md) runs it. Other surfaces don't include the tool, such as:
+* **Surface**: an interactive terminal session, including a `claude` session in an IDE's integrated terminal, which is how the [JetBrains plugin](https://code.claude.com/docs/en/jetbrains.md) runs it. The tool isn't available in sessions such as:
   * non-interactive `-p` runs
   * sessions through the [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview.md) TypeScript and Python packages
-  * the [VS Code extension](https://code.claude.com/docs/en/vs-code.md) panel, which bundles its own CLI
   * [GitHub Actions](https://code.claude.com/docs/en/github-actions.md)
   * [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md)
 * **Startup mode**: not a [`--bare`](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) session. Bare mode loads only shell and file tools, so the tool is never registered there.
@@ -349,11 +371,9 @@ Results are sorted by modification time and capped. If the cap is hit, Claude se
 
 Glob doesn't respect `.gitignore` by default, so it finds gitignored files alongside tracked ones. This differs from [Grep](#grep-tool-behavior), which skips gitignored files. To make Glob respect `.gitignore`, set `CLAUDE_CODE_GLOB_NO_IGNORE=false` before launching Claude Code.
 
-### Glob permission and input checks
+### Glob permission checks
 
 Claude Code decides permission for a Glob call before it checks whether the search directory exists. It still runs the read-permission check for a missing `path` outside the [working directories](https://code.claude.com/docs/en/permissions.md#working-directories), so a permission prompt for a path doesn't mean the path exists.
-
-A `pattern` or `path` value that contains a null byte returns an error asking Claude to remove it.
 
 ## Grep tool behavior
 
@@ -372,6 +392,11 @@ Claude can scope results by file with the `glob` parameter, such as `**/*.tsx`, 
 Grep respects `.gitignore`, so gitignored files are skipped. To search a gitignored file, Claude passes its path directly.
 
 Claude Code decides permission for a Grep call before it checks whether the search `path` exists. It still runs the read-permission check for a missing `path` outside the [working directories](https://code.claude.com/docs/en/permissions.md#working-directories), so a permission prompt for a path doesn't mean the path exists.
+
+If Claude's `grep` in the Bash tool finds no matches for text you know is there, it may have skipped the file:
+
+* By default on macOS, Linux, and WSL, `grep` in Claude's shell is the [embedded `ugrep`](#glob-tool-behavior). It leaves binary and gitignored files out of a recursive search.
+* To search those files, ask Claude to use `command grep -ra`, which runs the system `grep`.
 
 ## LSP tool behavior
 
@@ -503,14 +528,19 @@ Claude Code spawns PowerShell with `-ExecutionPolicy Bypass` at process scope on
 
 ### Bash deny rules also turn off the PowerShell tool
 
-On Windows with Git Bash installed, denying Bash also turns the PowerShell tool off for the session. This applies to scoped rules such as `Bash(git push *)` as well as a bare `Bash`, and to rules from one of your settings files or `--disallowedTools`. Claude Code does this because a `Bash` rule doesn't restrict the PowerShell tool, which has [its own permission rules](https://code.claude.com/docs/en/permissions.md#powershell). With PowerShell left on, Claude could run there what your rule denies in Bash.
+On Windows with Git Bash installed, denying Bash in one of your settings files or with `--disallowedTools` also turns the PowerShell tool off for the session.
+
+A `Bash` rule doesn't restrict the PowerShell tool, which has [its own permission rules](https://code.claude.com/docs/en/permissions.md#powershell), so leaving it on could let Claude run what your rule denies in Bash.
 
 To keep the PowerShell tool on alongside a Bash deny rule, do either of these:
 
 * Set `CLAUDE_CODE_USE_POWERSHELL_TOOL=1` in your environment or in the `env` block of a settings file, as shown in [Enable the PowerShell tool](#enable-the-powershell-tool).
 * Add a scoped [`PowerShell` permission rule](https://code.claude.com/docs/en/permissions#powershell) to a settings file, such as a `PowerShell(git push *)` deny rule.
 
-Without one of these, a scoped Bash deny rule leaves the Bash tool available, and Claude Code turns PowerShell off without a warning. A rule that removes the whole Bash tool leaves Claude with no shell tool for the session.
+Without one of these, what a Bash deny rule turns off depends on the rule:
+
+* **A scoped rule, such as `Bash(git push *)`**: only PowerShell, without a warning.
+* **A rule that removes the whole Bash tool, such as a bare `Bash`**: both shell tools, leaving Claude none for the session.
 
 ### Shell selection in settings, hooks, and skills
 
@@ -534,12 +564,13 @@ The PowerShell tool can count exit code 1 as a normal result from `grep`, `rg`, 
 
 ### Windows encoding and exit codes
 
-* Redirection with `>` and `>>` writes UTF-8 files on PowerShell 5.1
-* Claude Code encodes text piped to a native command's standard input as UTF-8
-* Claude Code captures error output without ANSI escape sequences
-* A command whose child process waits on standard input receives end-of-file instead of hanging
-* If `where.exe` finds no match, or `fc.exe` or `diff.exe` finds that the files differ, the result can show `Error: Exit code 1` though the command didn't fail. You don't need to do anything.
-* If a `robocopy` exit code from 1 through 7 shows as an error, the copy didn't fail and you don't need to do anything. `robocopy` exits with code 0 through 7 to report a result, such as files copied, and with 8 or higher when it fails.
+When the PowerShell tool uses PowerShell 5.1, redirection with `>` and `>>` writes UTF-8 files.
+
+If you see one of these errors in the PowerShell tool, the command didn't fail:
+
+* **`where.exe`**: `Error: Exit code 1` when it finds no match
+* **`fc.exe` and `diff.exe`**: `Error: Exit code 1` when the files differ
+* **`robocopy`**: an exit code from 1 through 7, which reports a result such as files copied. A failed copy exits with 8 or higher.
 
 ### Preview limitations
 
@@ -550,23 +581,35 @@ The PowerShell tool has the following known limitations during the preview:
 
 ## Read tool behavior
 
-The Read tool takes a file path and returns the contents with line numbers.
+The Read tool takes a file path and returns the contents with line numbers. It also reads images, PDFs, and Jupyter notebooks.
 
-Reading an empty file returns a notice that the file exists but its contents are empty, and an `offset` past the last line returns a notice giving the file's line count.
+### Read images
 
-Read handles several file types beyond plain text:
+Read returns PNG, JPEG, GIF, and WebP files as visual content that Claude can see. Claude may see a downscaled version of a large screenshot. If Claude misses fine detail, ask it to crop the region you care about, such as with ImageMagick via Bash, and then read the crop.
 
-* **Images**: PNG, JPEG, GIF, and WebP files are returned as visual content that Claude can see, not as raw bytes. Claude Code resizes and recompresses large images to fit the model's image size limits before sending them, so Claude may see a downscaled version of a large screenshot.
+Read refuses an image file larger than 128 MB. See [File is too large to read as an image](https://code.claude.com/docs/en/errors.md#file-is-too-large-to-read-as-an-image).
 
-  If Claude misses fine pixel-level detail in a large image, ask it to crop the region you care about, such as with ImageMagick via Bash, and then read the crop.
+### Read PDFs
 
-  Read refuses an image file larger than 128 MB with an error that tells Claude to resize the image or export a smaller copy, then read that copy. If Claude stops at the error instead of doing so, see [File is too large to read as an image](https://code.claude.com/docs/en/errors.md#file-is-too-large-to-read-as-an-image).
-* **PDFs**: Claude reads short `.pdf` files whole. For PDFs longer than 10 pages, it reads in ranges with a `pages` parameter, such as `"1-5"`, up to 20 pages at a time. Page-range reads render pages with `pdftoppm` from poppler-utils, so install it with `brew install poppler` on macOS or `apt-get install poppler-utils` on Debian and Ubuntu. On Windows and other platforms, install a poppler build that puts `pdftoppm` on your `PATH`. Without it, a page-range read fails with `pdftoppm is not installed`.
-* **Jupyter notebooks**: `.ipynb` files return all cells with their outputs, including code, markdown, and visualizations. A notebook whose cells come to more than 256 KB, or more than the [token limit](#large-files), returns an error instead. On v2.1.346 or later, Claude can then read a range of its cells with `offset` and `limit`. Read refuses a notebook file over 100 MB.
+Claude reads short `.pdf` files whole. For PDFs longer than 10 pages, it reads in ranges with a `pages` parameter, such as `"1-5"`, up to 20 pages at a time.
 
-Read only reads files, not directories. Claude lists directory contents with a shell command such as `ls`.
+If a page-range read fails with `pdftoppm is not installed`, install poppler-utils for your platform:
 
-Read refuses a file whose extension it treats as binary, such as `.xlsx`, `.parquet`, `.heic`, or `.zip`. Claude keeps working after a refusal: the error suggests a skill for that file type if one is available, or else a shell command or script that reads the format. If you [`@`-mention](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories) a file that Read refuses, Claude receives the file's path but not its contents.
+* **macOS**: `brew install poppler`
+* **Debian and Ubuntu**: `apt-get install poppler-utils`
+* **Windows and other platforms**: a poppler build that puts `pdftoppm` on your `PATH`
+
+### Read Jupyter notebooks
+
+For `.ipynb` files, Read returns all cells with their outputs.
+
+A notebook whose cells come to more than 256 KB, or more than the [token limit](#large-files), returns an error instead. On v2.1.346 or later, Claude can then read a range of its cells with `offset` and `limit`. Read refuses a notebook file over 100 MB.
+
+### Binary files that Read refuses
+
+Read refuses a file whose extension it treats as binary, such as `.xlsx`, `.parquet`, `.heic`, or `.zip`. The error points Claude to a skill for that file type if one is available, or else to a shell command or script that reads the format.
+
+If you [`@`-mention](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories) a file that Read refuses, Claude receives the file's path but not its contents.
 
 ### Large files
 
@@ -587,31 +630,35 @@ Your unsent drafts stay in `~/.claude/feedback/drafts/` as JSON files. [Automati
 
 ## Task tool availability
 
-The task-tracking tools, `TaskCreate`, `TaskGet`, `TaskUpdate`, `TaskList`, and `TodoWrite`, are available by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models. Wherever the tools are available, you get the four Task tools, or `TodoWrite` instead when you set [`CLAUDE_CODE_ENABLE_TASKS=0`](https://code.claude.com/docs/en/env-vars).
+The task-tracking tools are these:
 
-On every other model, Claude Code leaves the tools out unless you opt in. The same applies to a model ID Claude Code doesn't recognize, such as a custom model name served through an [LLM gateway](https://code.claude.com/docs/en/llm-gateway). On newer models, Claude keeps track of multi-step work without a written checklist, and the tools' definitions and reminders take up context. Without the tools, Claude adds nothing to the [task list](https://code.claude.com/docs/en/interactive-mode.md#task-list) while it works.
+* The four Task tools: `TaskCreate`, `TaskGet`, `TaskUpdate`, and `TaskList`
+* `TodoWrite`, which replaces the Task tools when you set [`CLAUDE_CODE_ENABLE_TASKS=0`](https://code.claude.com/docs/en/env-vars)
 
-If you'd like to use these tools on a model that doesn't have them by default, do one of the following:
+Claude Code provides them by default in these cases:
 
-* Export [`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`](https://code.claude.com/docs/en/env-vars) before you start Claude Code, for example `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. Claude Code then provides the same tools on every model and every provider
+* You use Opus 4.7, Sonnet 4.6, Haiku 4.5, or an earlier model
+* You work in a [background session](https://code.claude.com/docs/en/agent-view.md) or a [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web.md), on any model
+
+In other cases, the tools are off until you opt in, and Claude adds nothing to the [task list](https://code.claude.com/docs/en/interactive-mode.md#task-list) while it works. Those cases include a model ID that Claude Code doesn't recognize, such as a custom model name served through an [LLM gateway](https://code.claude.com/docs/en/llm-gateway).
+
+On later models, Claude keeps track of multi-step work without a written checklist, and the tools' definitions and reminders take up context. To opt in, do one of the following:
+
+* Export [`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`](https://code.claude.com/docs/en/env-vars) before you start Claude Code, for example `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`
 * Name one of the tools in [`--allowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags), for example `claude --allowedTools TaskCreate`
 * List the tools in [`--tools`](https://code.claude.com/docs/en/cli-reference#cli-flags), which restricts the session's built-in tools to the ones it names. Include the tools you want alongside the other built-in tools you use
 * In the Agent SDK, the [`allowedTools` and `tools` options](https://code.claude.com/docs/en/agent-sdk/todo-tracking#model-availability) work the same way as the two flags
 
-In [background sessions](https://code.claude.com/docs/en/agent-view.md) and in [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web.md), Claude Code provides the same tools on every model, listed or not.
-
-The default set described here applies in Claude Code v2.1.268 and later.
-
 ### Task-tracking tools in subagents and agent teams
 
-A subagent has the task-tracking tools only when your session has them, whatever model the subagent runs. An in-process [agent team](https://code.claude.com/docs/en/agent-teams.md) teammate has the task-tracking tools when your session does. A [split-pane](https://code.claude.com/docs/en/agent-teams.md#choose-a-display-mode) teammate is a separate Claude Code process that [inherits](https://code.claude.com/docs/en/agent-teams.md#permissions) your `--tools` list and deny rules, not `--allowedTools`, so check what you set:
+A subagent has the task-tracking tools only when your session has them. An in-process [agent team](https://code.claude.com/docs/en/agent-teams.md) teammate has the task-tracking tools when your session does.
+
+A [split-pane](https://code.claude.com/docs/en/agent-teams.md#choose-a-display-mode) teammate is a separate Claude Code process that [inherits](https://code.claude.com/docs/en/agent-teams.md#permissions) your `--tools` list and deny rules, not `--allowedTools`, so check what you set:
 
 * **No `--tools` list or deny rule, and `CLAUDE_CODE_ENABLE_TODO_TOOLS` unset for the teammate**: the teammate has the task-tracking tools its own model has by default.
-* **`CLAUDE_CODE_ENABLE_TODO_TOOLS` exported in your shell**: Claude Code passes the teammate a fixed set of environment variables that doesn't include the one you exported. To set it for the teammate too, start your session by running `claude --settings '{"env":{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}}'` in your shell. The teammate also gets your [`--settings`](https://code.claude.com/docs/en/settings#change-a-setting-for-one-session) value.
+* **`CLAUDE_CODE_ENABLE_TODO_TOOLS` exported in your shell**: Claude Code doesn't pass the variable to the teammate. To set it for the teammate too, pass it in [`--settings`](https://code.claude.com/docs/en/settings#change-a-setting-for-one-session) when you start your session: `claude --settings '{"env":{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}}'`.
 * **`--tools` naming the task-tracking tools**: the teammate has them on any model.
 * **A task-tracking tool missing from `--tools` or named in a deny rule**: the teammate lacks that tool.
-
-Without the Task tools, an agent coordinates with its team through messages instead of the [shared task list](https://code.claude.com/docs/en/agent-teams.md#assign-and-claim-tasks).
 
 ## WebFetch tool behavior
 
@@ -662,8 +709,8 @@ The following table has fixes for a fetch that's blocked or denied, and for a pe
 | A fetch fails for a domain you allowed | The URL also has to pass the [WebFetch domain safety check](https://code.claude.com/docs/en/data-usage.md#webfetch-domain-safety-check), unless you turn the check off with [`skipWebFetchPreflight`](https://code.claude.com/docs/en/settings-reference#skipwebfetchpreflight). See [WebFetch domain safety check failed](https://code.claude.com/docs/en/errors.md#webfetch-domain-safety-check-failed). |
 | In auto mode, a fetch is blocked and you see no prompt | Add an allow rule for the domain. If the classifier blocked the fetch, you can also open `/permissions` in the terminal and [approve the fetch](https://code.claude.com/docs/en/auto-mode-config.md#review-denials) under the **Recently blocked** tab so Claude can retry. |
 | In `claude -p` or the Agent SDK, a fetch is denied | These runs [start in Manual mode](https://code.claude.com/docs/en/permission-modes.md#which-mode-a-non-interactive-run-starts-in), and a call that needs approval is denied. Add an allow rule or start in auto mode. |
-| A rule in your own settings file has no effect | If your organization sets [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly), Claude Code ignores the rule. Ask your administrator to add it to managed settings. |
-| Prompts continue after you add the domain to the sandbox's [`allowedDomains`](https://code.claude.com/docs/en/settings-reference#sandbox-network-alloweddomains) | WebFetch doesn't read that list, so add a WebFetch allow rule |
+| A rule in your own settings file has no effect | If your organization sets [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly), Claude Code ignores the rule for `WebFetch` calls. Ask your administrator to add it to managed settings. |
+| Permission prompts continue after you add the domain to the sandbox's [`allowedDomains`](https://code.claude.com/docs/en/settings-reference#sandbox-network-alloweddomains) | That list doesn't approve fetches, so add a WebFetch allow rule |
 | No prompt for a domain you didn't allow | Claude Code skips the prompt for a built-in set of preapproved documentation domains, and in `auto` and `bypassPermissions` modes. To require the prompt anyway, add an `ask` rule for the domain. Sandboxed Bash commands don't inherit the preapproved set. |
 | A claude.ai artifact link brings another prompt | See [Read an artifact shared with you](https://code.claude.com/docs/en/artifacts.md#read-an-artifact-shared-with-you) |
 
@@ -763,7 +810,7 @@ The search backend is not configurable. To search with a different provider, add
 
 > [!NOTE]
 >
-> WebSearch is available on the Claude API, [Claude Platform on AWS](https://code.claude.com/docs/en/claude-platform-on-aws.md), [Claude Models on Google Cloud (Anthropic managed)](https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed.md), and Microsoft Foundry. On Google Cloud's Agent Platform it works with Opus 4, Sonnet 4, Haiku 4.5, and later models. Amazon Bedrock doesn't expose the server-side web search tool.
+> WebSearch is available on the Claude API, [Claude Platform on AWS](https://code.claude.com/docs/en/claude-platform-on-aws.md), [Claude Models on Google Cloud (Anthropic managed)](https://code.claude.com/docs/en/claude-models-on-google-cloud-anthropic-managed.md), and Microsoft Foundry. On Google Cloud's Agent Platform it works with Opus 4, Sonnet 4, Haiku 4.5, and later models. WebSearch isn't available on Amazon Bedrock.
 
 ### Session search limit
 
@@ -786,14 +833,10 @@ The Write tool creates a new file or overwrites an existing one with the full co
 With some models and files, Claude must read an existing file in the current conversation before overwriting it:
 
 * Claude Opus 4.6, Claude Haiku 4.5, and older models always require the read, so a Write to an unread existing file fails with an error.
-* Newer models can overwrite a file they never read this session under the same conditions as [read-before-edit](#edit-tool-behavior): reading it wouldn't need a permission prompt and the Read tool is available.
+* Other models can overwrite an unread file when reading it wouldn't need a permission prompt and the Read tool is available. Claude might still need to read a file outside your [working directories](https://code.claude.com/docs/en/permissions.md#working-directories) first.
 * Some files require the read on every model, such as Jupyter notebooks and files Claude has read only partially with a [`PARTIAL view` notice](#large-files).
 
-This constraint doesn't apply to new files.
-
 Viewing the file with Bash can also satisfy this requirement under the same rules described in [Edit tool behavior](#edit-tool-behavior).
-
-For partial changes to an existing file, Claude uses Edit instead of Write.
 
 ## Check which tools are available
 

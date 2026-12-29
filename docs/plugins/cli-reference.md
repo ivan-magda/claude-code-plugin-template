@@ -200,7 +200,7 @@ When you uninstall the plugin's only remaining installation, Claude Code deletes
 
 In these cases, you see `keptData: true` with `--json`, or `· data preserved` if `/plugin` asked about the data. Unless you chose to keep the data, `keptData: true` and `· data preserved` require Claude Code v2.1.281 or later. The `savedKept` field requires Claude Code v2.1.282 or later.
 
-When Claude Code deletes the options and secrets, it also deletes the files that v2.1.326 or later extracted into `~/.claude/plugins/mcpb/` from the plugin's [MCP bundles](https://code.claude.com/docs/en/plugins/components.md#include-a-packaged-mcpb-server). It keeps them while another plugin uses an identical bundle. Any extracted files you still find there are [cleaned up automatically](https://code.claude.com/docs/en/claude-directory.md#cleaned-up-automatically) once no session has used them for the `cleanupPeriodDays` period.
+When Claude Code deletes the options and secrets, it also deletes the files that v2.1.326 or later extracted into `~/.claude/plugins/mcpb/` from the plugin's [MCP bundles](https://code.claude.com/docs/en/plugins/components.md#include-a-packaged-mcpb-server). It keeps them while another plugin uses an identical bundle. Any extracted files you still find there are [cleaned up automatically](https://code.claude.com/docs/en/claude-directory.md#cleaned-up-automatically) once no session has used them for the `cleanupPeriodDays` period. For the plugin's MCP sign-ins, see [Remove a plugin you no longer trust](https://code.claude.com/docs/en/plugins/security.md#remove-a-plugin-you-no-longer-trust).
 
 ### plugin enable
 
@@ -493,9 +493,7 @@ What `prune` does depends on whether a terminal is attached and whether you pass
 
 Run a plugin's [eval cases](https://code.claude.com/docs/en/plugin-evals.md) and report scored results. Requires Claude Code v2.1.269 or later.
 
-Each case is a prompt plus graders. Claude Code runs it several times in an isolated session with only the target plugin loaded, and by default also without the plugin so the report shows the difference.
-
-See [Test plugins with evals](https://code.claude.com/docs/en/plugin-evals.md) for the case format, graders, results, and CI usage.
+Claude Code runs each case several times in an isolated session with the target plugin loaded, and by default also without the plugin so the report shows the difference. See [Test plugins with evals](https://code.claude.com/docs/en/plugin-evals.md) for the case format, graders, results, and CI usage.
 
 ```bash theme={null}
 claude plugin eval [target] [options]
@@ -640,6 +638,7 @@ claude plugin validate <path> [options]
 | :- | :- |
 | `--strict` | Treat warnings as errors, so unrecognized fields and missing metadata that the runtime tolerates fail the run |
 | `--json` | Output the validation report as one JSON object with the same exit codes. Requires Claude Code v2.1.259 or later |
+| `--profile directory` | Fail the run when the [checks against Anthropic's directory](#check-a-plugin-against-anthropics-directory) find a problem that would get a submission refused. Requires Claude Code v2.1.305 or later |
 
 Validate a plugin before committing it:
 
@@ -682,6 +681,16 @@ When the file isn't named `plugin.json` or `marketplace.json` and isn't in a `.c
 
 To choose the checks yourself, name the file `plugin.json` or `marketplace.json`. Claude Code validates any other file in a `.claude-plugin` directory as a plugin manifest.
 
+#### Check a plugin against Anthropic's directory
+
+In the output of `claude plugin validate`, the section that starts `Plugin directory checks for` lists findings, such as a missing README. The findings change the [verdict line](#output-and-exit-codes) and the exit code only when you pass `--profile directory`. They come from a subset of the checks that [Anthropic's directory](https://code.claude.com/docs/en/plugins/publish.md#submit-to-anthropics-directory) runs on a submitted plugin.
+
+To fail the run on the problems that would get a submission refused, add `--profile directory` to the command in your shell:
+
+```bash theme={null}
+claude plugin validate ./my-plugin --profile directory
+```
+
 #### Output and exit codes
 
 Claude Code prints the file it validated, any errors and warnings with their paths, and a verdict line. The exit code follows the verdict:
@@ -689,24 +698,29 @@ Claude Code prints the file it validated, any errors and warnings with their pat
 | Exit code | Verdict line | Meaning |
 | :- | :- | :- |
 | `0` | `Validation passed` or `Validation passed with warnings` | The manifest loads. With `--strict`, no warnings either |
-| `1` | `Validation failed` or `Validation failed (--strict treats warnings as errors)` | An error, or a warning under `--strict`. [Advice](#advice-on-the-readme) doesn't count, with or without `--strict` |
+| `1` | `Validation failed` | An error |
+| `1` | `Validation failed (--strict treats warnings as errors)` | A warning under `--strict` |
+| `1` | A line that starts `Validation failed (--profile directory` | A failure in the [checks against Anthropic's directory](#check-a-plugin-against-anthropics-directory), such as a problem that would get a submission refused |
 | `2` | `Unexpected error during validation: <reason>` | The validator itself failed, such as on an unreadable path |
 
-With `--json`, Claude Code writes the report to stdout as one JSON object with these top-level fields:
+#### JSON validation report
+
+With `--json`, `claude plugin validate` writes its report to stdout as one JSON object with these top-level fields:
 
 * `success`: the same verdict the exit code gives
 * `strict`: whether the run treated warnings as errors
 * `target`: the resolved path Claude Code validated
-* `manifest`: the manifest's own result, or `null` for a run without a manifest
-* `contents`: per-file results, each naming its `file` and carrying `errors`, `warnings`, and `notes` arrays. Files with no error, warning, or note get no entry, so `contents` is empty when there's nothing to report. For a [directory with `marketplace.json` and `plugin.json`](#validate-a-directory), `manifest` is the `marketplace.json` result and `plugin.json` results go in `contents`
+* `directory`: the results of the [checks against Anthropic's directory](#check-a-plugin-against-anthropics-directory), or `null` when there was no plugin to check and you didn't pass `--profile directory`. Requires Claude Code v2.1.305 or later
+* `manifest`: the manifest's own result, or `null` for a run without a manifest. For a [directory with both a marketplace file and a plugin manifest](#validate-a-directory), this field has the marketplace result, and the plugin's results go in `contents`
+* `contents`: results for files with an error, warning, or note, each naming its `file` and carrying `errors`, `warnings`, and `notes` arrays
   * `gatingHooks`: whether each [mod](https://code.claude.com/docs/en/plugins/mods/overview.md) hook that can refuse an action, such as a `tool.call` hook, has a [`.catch` handler](https://code.claude.com/docs/en/plugins/mods/events#handle-a-hook-that-fails). Each item gives `module`, `pattern`, `hook`, and `hasCatch`. Requires Claude Code v2.1.290 or later
   * `modules`: one item per hooks module, with fields such as `hooks` and `uses`, or `null` when it's unknown which code loads. Requires Claude Code v2.1.326 or later
   * `wasm`: the WebAssembly each hooks module compiles. Requires Claude Code v2.1.326 or later
 * `provides`: the plugin's components by kind, or `null` when the run can't list them. Requires Claude Code v2.1.326 or later
-* `advice`: the [advice](#advice-on-the-readme) of the run, each entry naming the README as `file` and carrying a `message` and the `installLine` to paste. Empty when there is none. Requires Claude Code v2.1.295 or later
+* `advice`: the [advice](#advice-on-the-readme) of the run. Each entry has `file`, `message`, and `installLine` fields: the README, the advice, and the line to paste. Requires Claude Code v2.1.295 or later
 * `hosts`: `named` hosts, plus `unread` plugin parts that could reach others. `null` when the run can't list them. A plugin can reach unlisted hosts. Requires Claude Code v2.1.328 or later
 
-On exit `2`, the command writes nothing to stdout. The error message goes to stderr.
+On [exit `2`](#output-and-exit-codes), the command writes nothing to stdout. The error message goes to stderr.
 
 #### Advice on the README
 
@@ -884,15 +898,15 @@ Claude Code prints `Successfully updated marketplace: your-marketplace`. When yo
 
 ## /plugin in a session
 
-Inside an interactive session, `/plugin` opens the plugin panel. Each subcommand opens the panel on a tab, runs an action there, or prints a result inline. `/plugins` and `/marketplace` are aliases for `/plugin`.
+In an interactive terminal session, `/plugin` opens the plugin panel. `/plugins` and `/marketplace` are aliases for `/plugin`.
 
-You can run these commands only in an interactive terminal session. In a `claude -p` run, Claude Code replies that `/plugin` isn't available in this environment.
+In a `claude -p` run, Claude Code replies that `/plugin` isn't available in this environment.
 
 For which surfaces have `/plugin`, how to install without it, and what each panel tab shows, see [Install and manage plugins](https://code.claude.com/docs/en/plugins/install.md).
 
 A `<plugin>` is a plugin `name` or `name@marketplace`.
 
-The table below lists the session forms. The shell subcommands `init`, `update`, `details`, `restore-set-aside`, `prune`, `eval`, `eval init`, and `test` have no session form.
+This table lists the `/plugin` commands for an interactive terminal session. For other subcommands, such as `update`, run `claude plugin` in your shell.
 
 | Command | Aliases | What it does |
 | :- | :- | :- |
